@@ -98,3 +98,62 @@ function bindToggle(selectId, targetId, showValue = "Y") {
             this.value === showValue ? "block" : "none";
     });
 }
+
+function raToDegrees(raString) {
+const parts = raString.trim().split(':');
+
+if (parts.length !== 3) {
+    throw new Error("Invalid RA format");
+}
+
+const hours   = parseFloat(parts[0]);
+const minutes = parseFloat(parts[1]);
+const seconds = parseFloat(parts[2]);
+
+return (hours + minutes/60 + seconds/3600) * 15.0;
+}
+
+function decToDegrees(decString) {
+const parts = decString.trim().split(':');
+
+if (parts.length !== 3) {
+    throw new Error("Invalid DEC format");
+}
+
+const sign = parts[0].startsWith('-') ? -1 : 1;
+
+const degrees = Math.abs(parseFloat(parts[0]));
+const minutes = parseFloat(parts[1]);
+const seconds = parseFloat(parts[2]);
+
+return sign * (
+    degrees +
+    minutes/60 +
+    seconds/3600
+);
+}
+
+function updateCoordinates() {
+
+try {
+
+    const raText =
+        document.getElementById('ra_hms').value;
+
+    const decText =
+        document.getElementById('dec_dms').value;
+
+    const raDeg = raToDegrees(raText);
+    const decDeg = decToDegrees(decText);
+
+    document.getElementById('ra').textContent =
+        raDeg.toFixed(6);
+
+    document.getElementById('dec').textContent =
+        decDeg.toFixed(6);
+
+}
+catch(err) {
+    alert(err.message);
+}
+}
