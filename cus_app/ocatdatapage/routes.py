@@ -36,7 +36,7 @@ from .check_values import run_flash_checks
 from ..supple import read_ocat_data as rod
 from ..supple import database_interface as dbi
 from . import format_ocat_data as fod
-from ..supple.helper_functions import coerce_from_json, create_obsid_list, construct_notes, check_obsid_in_or_list, special_json_loads
+from ..supple.helper_functions import coerce_from_json, create_obsid_list, construct_notes, check_obsid_in_or_list, special_json_loads, convert_ra_dec_format
 
 
 stat_dir =  os.path.join(os.path.dirname(os.path.abspath(__file__)),'..', 'static')
@@ -69,6 +69,17 @@ def index(obsid=None):
     # --- Render Ocat Data In A WTForm
     #
     form = OcatParamForm(request.form, data = ocat_form_dict)
+    #: Because the RA (HMS) and DEC (DMS) coordinates can be edited and converted to decimal in the web page
+    #: We must assign the display values to prefer the WTForm fields by default, falling back to ocat_data otherwise.
+    display_ra = ocat_data.get('ra')
+    display_dec = ocat_data.get('dec')
+
+    if form.ra_hms.data and form.dec_dms.data:
+        display_ra, display_dec = convert_ra_dec_format(
+            form.ra_hms.data,
+            form.dec_dms.data,
+            'dd'
+        )
     if request.method == "POST" and form.is_submitted():
         if form.submit.data:
             if not form.validate():
@@ -87,6 +98,8 @@ def index(obsid=None):
                            form=form, 
                            warning=warning,
                            ocat_data=ocat_data,
+                           display_ra=display_ra,
+                           display_dec=display_dec,
                            orient_maps=orient_maps,
                            _LABELS=_LABELS)
 

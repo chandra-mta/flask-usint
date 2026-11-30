@@ -176,8 +176,8 @@
         {{ render_value('planned_roll', ocat_data.get('planned_roll'), _LABELS.get('planned_roll')) }}
         </tr>
         <tr>
-        {{ render_value('ra', ocat_data.get('ra'), _LABELS.get('ra')) }}
-        {{ render_value('dec', ocat_data.get('dec'), _LABELS.get('dec')) }}
+        {{ render_value('ra', display_ra, _LABELS.get('ra')) }}
+        {{ render_value('dec', display_dec, _LABELS.get('dec')) }}
         {{ render_value('soe_roll', ocat_data.get('soe_roll'), _LABELS.get('soe_roll')) }}
         </tr>
     </table>
