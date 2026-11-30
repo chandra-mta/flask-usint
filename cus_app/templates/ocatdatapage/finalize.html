@@ -12,9 +12,9 @@
 <strong>
     Obsid: {{ obsid }} has been submitted as {{ kind }}. Thank you.
     {% if kind == 'norm' %}
-        The submitted changes may take 48 hours before appearing in the database.
+        The submitted changes may take 48 hours before appearing in the OCAT database. Make sure you've received a parameter change request email.
     {% elif kind == 'asis' %}
-        Approval occurs immediately.
+        Approvals are written to the database immediately, but the approval webpage may take several minutes to collect all database approvals. Make sure you've received an approval email.
     {% elif kind == 'remove' %}
         The {{ obsid }} was removed from the approved list. 
     {% elif kind == 'clone' %}

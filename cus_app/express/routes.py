@@ -13,6 +13,7 @@ from flask import session as web_session
 from sqlalchemy.orm.exc import NoResultFound
 
 from ..extensions import db
+from .. import emailing as mail
 from . import bp
 from .forms import ExpressApprovalForm, ConfirmForm
 from ..supple.read_ocat_data import read_basic_ocat_data
@@ -78,10 +79,16 @@ def finalize():
     Perform the approvals and display the completion page.
     """
     to_approve = web_session.pop('to_approve', {})
+    approval_msgs = []
     try:
         for obsid, ocat_data in to_approve.items():
+            #: Construct database ORMs
             revision = dbi.construct_revision(obsid,ocat_data,'asis')
             signoff = dbi.construct_signoff(revision)
+            #: Construct mgs
+            msg = mail.quick_approval_state_email(ocat_data, revision)
+            approval_msgs.append(msg)
+            #: Add database ORMs to session.
             db.session.add(revision)
             db.session.add(signoff)
         db.session.commit()
@@ -90,6 +97,7 @@ def finalize():
         #: TODO. Do we still clear the session cookies if the database injection failed? I'd assume not...
         db.session.rollback()
         raise e #: TODO replace with abort(500)
+    mail.send_msg(approval_msgs)
     return render_template('express/finalize.html',
                            to_approve = to_approve
                            )
