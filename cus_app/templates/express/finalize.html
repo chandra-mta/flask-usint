@@ -15,6 +15,18 @@
             approved. Please go back to the main page, and try again.
         {% endif %}
     </h3>
+    <span style='padding-left:10px;'></span>
+    <button onclick='OpenExpress()'>Return to Express Approval</button>
 
 {% endblock %}
 
+{% block scripts %}
+    {{ super() }}
+    <script>
+          function OpenExpress(){
+            window.open("{{url_for('express.index')}}",'Express');
+        }
+    </script>
+    
+
+{% endblock %}
