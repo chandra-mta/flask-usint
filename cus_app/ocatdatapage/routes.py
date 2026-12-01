@@ -36,7 +36,7 @@ from .check_values import run_flash_checks
 from ..supple import read_ocat_data as rod
 from ..supple import database_interface as dbi
 from . import format_ocat_data as fod
-from ..supple.helper_functions import coerce_from_json, create_obsid_list, construct_notes, check_obsid_in_or_list, special_json_loads, convert_ra_dec_format
+from ..supple.helper_functions import coerce_from_json, create_obsid_list, construct_notes, check_obsid_in_or_list, special_json_loads
 
 
 stat_dir =  os.path.join(os.path.dirname(os.path.abspath(__file__)),'..', 'static')
