@@ -80,6 +80,18 @@ def index(obsid=None):
             form.dec_dms.data,
             'dd'
         )
+    #: Just as with the RA, DEC coordinates, we also perform the same display preference for the dither parameters.
+    ('y_amp', 'y_freq', 'z_amp', 'z_freq')
+    display_y_amp = ocat_data.get('y_amp')
+    display_y_freq = ocat_data.get('y_freq')
+    display_z_amp = ocat_data.get('z_amp')
+    display_z_freq = ocat_data.get('z_freq')
+    if form.y_amp_asec.data and form.y_freq_asec.data and form.z_amp_asec.data and form.z_freq_asec.data:
+        display_y_amp = round(form.y_amp_asec.data / 3600,6)
+        display_y_freq = round(form.y_freq_asec.data / 3600,6)
+        display_z_amp = round(form.z_amp_asec.data / 3600,6)
+        display_z_freq = round(form.z_freq_asec.data / 3600,6)
+
     if request.method == "POST" and form.is_submitted():
         if form.submit.data:
             if not form.validate():
@@ -100,6 +112,10 @@ def index(obsid=None):
                            ocat_data=ocat_data,
                            display_ra=display_ra,
                            display_dec=display_dec,
+                           display_y_amp=display_y_amp,
+                           display_y_freq=display_y_freq,
+                           display_z_amp=display_z_amp,
+                           display_z_freq=display_z_freq,
                            orient_maps=orient_maps,
                            _LABELS=_LABELS)
 
