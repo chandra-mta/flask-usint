@@ -130,7 +130,7 @@ class OcatParamForm(FlaskForm):
     choices = [(x, x) for x in (None, "LETG", "HETG")]
     grating = SelectField(_LABELS.get('grating'), choices=choices)
 
-    choices = [(x, x) for x in ('GO', 'TOO', 'GTO', 'CAL', 'DDT', 'CAL_ER', 'ARCHIVE', 'CDFS', 'CLP')]
+    choices = [(x, x) for x in ('GO', 'TOO', 'GTO', 'CAL', 'DDT', 'CAL_ER', 'ARCHIVE', 'CDFS', 'CLP', 'CCT')]
     obs_type = SelectField(_LABELS.get('obs_type'), choices=choices)
 
     ra_hms = StringField(_LABELS.get('ra_hms'), default="00:00:00.0000") #: TODO make Javascript dynamically change RA, DEC display
