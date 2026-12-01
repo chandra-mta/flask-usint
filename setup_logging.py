@@ -40,6 +40,10 @@ from logging.handlers import RotatingFileHandler, SMTPHandler
 from datetime import datetime
 import platform
 
+def _grabnow():
+    """Function to return now. Called to log timestamp upon function call, not when the logger is instantiated."""
+    return datetime.now()
+
 _formatter = logging.Formatter(
         "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s"
     )
@@ -56,7 +60,7 @@ def build_rotating_handler(path, level):
 
     return handler
 
-def build_smtp_handler(level):
+def build_smtp_handler(level, server):
     """
     This mail handler emails all code errors passed the the gunicorn.error logger,
     which includes both server process errors and the running application code errors.
@@ -70,7 +74,7 @@ def build_smtp_handler(level):
         mailhost=("localhost", 25),
         fromaddr="UsintErrorHandler",
         toaddrs=[os.getenv("USINT_ADMIN")],
-        subject=f"Usint Error-[{datetime.now().strftime('%c')}]",
+        subject=f"Usint Error-[{server}]",
         credentials=None,
         secure=None
     )
@@ -117,7 +121,7 @@ def server_logging_setup(app_root):
     gunicorn_error.addHandler(error_handler)
 
     #: Add the SMTP error handler to the gunicorn error logger so that server and application errors will be mailed to Usint Admin.
-    email_handler = build_smtp_handler(logging.ERROR)
+    email_handler = build_smtp_handler(logging.ERROR, _server)
     email_handler.set_name('email_error')
     gunicorn_error.addHandler(email_handler)
 
