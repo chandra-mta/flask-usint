@@ -236,8 +236,8 @@
                 {{ render_field(form.y_phase) }}
                 </tr>
                 <tr>
-                {{ render_value(ocat_data.get('y_amp'), _LABELS.get('y_amp')) }}
-                {{ render_value(ocat_data.get('y_freq'), _LABELS.get('y_freq')) }}
+                {{ render_value('y_amp', display_y_amp, _LABELS.get('y_amp')) }}
+                {{ render_value('y_freq', display_y_freq, _LABELS.get('y_freq')) }}
                 <td class="borderless-cell" colspan=1>&#160;</td>
                 </tr>
                 <tr>
@@ -246,11 +246,18 @@
                 {{ render_field(form.z_phase) }}
                 </tr>
                 <tr>
-                {{ render_value(ocat_data.get('z_amp'), _LABELS.get('z_amp')) }}
-                {{ render_value(ocat_data.get('z_freq'), _LABELS.get('z_freq')) }}
+                {{ render_value('z_amp', display_z_amp, _LABELS.get('z_amp')) }}
+                {{ render_value('z_freq', display_z_freq, _LABELS.get('z_freq')) }}
                 <td class="borderless-cell" colspan=1>&#160;</td>
                 </tr>
             </table>
+            <p style="padding-top:10px">
+                Enter Dither parameters in arcsec units then click:
+                <button type="button" onclick="updateDither()">
+                    Convert Dither
+                </button>
+                to update the degree dither values. This does not submit revision data to the server.
+        </p>
         </div>
     <hr>
     <!------------------------------------------------------------------------------------------------------------------------------->

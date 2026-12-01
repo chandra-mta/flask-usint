@@ -98,3 +98,97 @@ function bindToggle(selectId, targetId, showValue = "Y") {
             this.value === showValue ? "block" : "none";
     });
 }
+
+function raToDegrees(raString) {
+const parts = raString.trim().split(':');
+
+if (parts.length !== 3) {
+    throw new Error("Invalid RA format");
+}
+
+const hours   = parseFloat(parts[0]);
+const minutes = parseFloat(parts[1]);
+const seconds = parseFloat(parts[2]);
+
+return (hours + minutes/60 + seconds/3600) * 15.0;
+}
+
+function decToDegrees(decString) {
+const parts = decString.trim().split(':');
+
+if (parts.length !== 3) {
+    throw new Error("Invalid DEC format");
+}
+
+const sign = parts[0].startsWith('-') ? -1 : 1;
+
+const degrees = Math.abs(parseFloat(parts[0]));
+const minutes = parseFloat(parts[1]);
+const seconds = parseFloat(parts[2]);
+
+return sign * (
+    degrees +
+    minutes/60 +
+    seconds/3600
+);
+}
+
+function updateCoordinates() {
+
+try {
+
+    const raText =
+        document.getElementById('ra_hms').value;
+
+    const decText =
+        document.getElementById('dec_dms').value;
+
+    const raDeg = raToDegrees(raText);
+    const decDeg = decToDegrees(decText);
+
+    document.getElementById('ra').textContent =
+        raDeg.toFixed(6);
+
+    document.getElementById('dec').textContent =
+        decDeg.toFixed(6);
+
+}
+catch(err) {
+    alert(err.message);
+}
+}
+
+function updateDither() {
+try {
+
+    const yAmpText =
+        document.getElementById('y_amp_asec').value;
+    const yFreqText =
+        document.getElementById('y_freq_asec').value;
+    const zAmpText =
+        document.getElementById('z_amp_asec').value;
+    const zFreqText =
+        document.getElementById('z_freq_asec').value;
+
+    const yAmpDeg = parseFloat(yAmpText) / 3600;
+    const yFreqDeg = parseFloat(yFreqText) / 3600;
+    const zAmpDeg = parseFloat(zAmpText) / 3600;
+    const zFreqDeg = parseFloat(zFreqText) / 3600;
+
+    document.getElementById('y_amp').textContent =
+        parseFloat(yAmpDeg.toFixed(6));
+
+    document.getElementById('y_freq').textContent =
+        parseFloat(yFreqDeg.toFixed(6));
+    
+    document.getElementById('z_amp').textContent =
+        parseFloat(zAmpDeg.toFixed(6));
+
+    document.getElementById('z_freq').textContent =
+        parseFloat(zFreqDeg.toFixed(6));
+
+}
+catch(err) {
+    alert(err.message);
+}
+}

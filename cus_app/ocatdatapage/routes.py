@@ -69,6 +69,29 @@ def index(obsid=None):
     # --- Render Ocat Data In A WTForm
     #
     form = OcatParamForm(request.form, data = ocat_form_dict)
+    #: Because the RA (HMS) and DEC (DMS) coordinates can be edited and converted to decimal in the web page
+    #: We must assign the display values to prefer the WTForm fields by default, falling back to ocat_data otherwise.
+    display_ra = ocat_data.get('ra')
+    display_dec = ocat_data.get('dec')
+
+    if form.ra_hms.data and form.dec_dms.data:
+        display_ra, display_dec = convert_ra_dec_format(
+            form.ra_hms.data,
+            form.dec_dms.data,
+            'dd'
+        )
+    #: Just as with the RA, DEC coordinates, we also perform the same display preference for the dither parameters.
+    ('y_amp', 'y_freq', 'z_amp', 'z_freq')
+    display_y_amp = ocat_data.get('y_amp')
+    display_y_freq = ocat_data.get('y_freq')
+    display_z_amp = ocat_data.get('z_amp')
+    display_z_freq = ocat_data.get('z_freq')
+    if form.y_amp_asec.data and form.y_freq_asec.data and form.z_amp_asec.data and form.z_freq_asec.data:
+        display_y_amp = round(form.y_amp_asec.data / 3600,6)
+        display_y_freq = round(form.y_freq_asec.data / 3600,6)
+        display_z_amp = round(form.z_amp_asec.data / 3600,6)
+        display_z_freq = round(form.z_freq_asec.data / 3600,6)
+
     if request.method == "POST" and form.is_submitted():
         if form.submit.data:
             if not form.validate():
@@ -87,6 +110,12 @@ def index(obsid=None):
                            form=form, 
                            warning=warning,
                            ocat_data=ocat_data,
+                           display_ra=display_ra,
+                           display_dec=display_dec,
+                           display_y_amp=display_y_amp,
+                           display_y_freq=display_y_freq,
+                           display_z_amp=display_z_amp,
+                           display_z_freq=display_z_freq,
                            orient_maps=orient_maps,
                            _LABELS=_LABELS)
 
