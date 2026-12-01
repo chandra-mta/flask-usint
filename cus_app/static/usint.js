@@ -157,3 +157,38 @@ catch(err) {
     alert(err.message);
 }
 }
+
+function updateDither() {
+try {
+
+    const yAmpText =
+        document.getElementById('y_amp_asec').value;
+    const yFreqText =
+        document.getElementById('y_freq_asec').value;
+    const zAmpText =
+        document.getElementById('z_amp_asec').value;
+    const zFreqText =
+        document.getElementById('z_freq_asec').value;
+
+    const yAmpDeg = parseFloat(yAmpText) / 3600;
+    const yFreqDeg = parseFloat(yFreqText) / 3600;
+    const zAmpDeg = parseFloat(zAmpText) / 3600;
+    const zFreqDeg = parseFloat(zFreqText) / 3600;
+
+    document.getElementById('y_amp').textContent =
+        parseFloat(yAmpDeg.toFixed(6));
+
+    document.getElementById('y_freq').textContent =
+        parseFloat(yFreqDeg.toFixed(6));
+    
+    document.getElementById('z_amp').textContent =
+        parseFloat(zAmpDeg.toFixed(6));
+
+    document.getElementById('z_freq').textContent =
+        parseFloat(zFreqDeg.toFixed(6));
+
+}
+catch(err) {
+    alert(err.message);
+}
+}
