@@ -40,6 +40,10 @@ from logging.handlers import RotatingFileHandler, SMTPHandler
 from datetime import datetime
 import platform
 
+def _grabnow():
+    """Function to return now. Called to log timestamp upon function call, not when the logger is instantiated."""
+    return datetime.now()
+
 _formatter = logging.Formatter(
         "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s"
     )
@@ -56,7 +60,7 @@ def build_rotating_handler(path, level):
 
     return handler
 
-def build_smtp_handler(level):
+def build_smtp_handler(level, server):
     """
     This mail handler emails all code errors passed the the gunicorn.error logger,
     which includes both server process errors and the running application code errors.
@@ -70,7 +74,7 @@ def build_smtp_handler(level):
         mailhost=("localhost", 25),
         fromaddr="UsintErrorHandler",
         toaddrs=[os.getenv("USINT_ADMIN")],
-        subject=f"Usint Error-[{datetime.now().strftime('%c')}]",
+        subject=f"Usint Error-[{server}]",
         credentials=None,
         secure=None
     )
@@ -117,7 +121,7 @@ def server_logging_setup(app_root):
     gunicorn_error.addHandler(error_handler)
 
     #: Add the SMTP error handler to the gunicorn error logger so that server and application errors will be mailed to Usint Admin.
-    email_handler = build_smtp_handler(logging.ERROR)
+    email_handler = build_smtp_handler(logging.ERROR, _server)
     email_handler.set_name('email_error')
     gunicorn_error.addHandler(email_handler)
 
@@ -130,7 +134,9 @@ def app_files_logging_setup(app):
     """
     _server = platform.node().split('.')[0]
     operation_dir = os.path.join(app.instance_path, "logs", _server, "operation")
+    sqlalchemy_dir = os.path.join(app.instance_path, "logs", _server, "sqlalchemy")
     os.makedirs(operation_dir, exist_ok=True)
+    os.makedirs(sqlalchemy_dir, exist_ok=True)
 
     #: Route default Flask logger into gunicorn server error logs.
     gunicorn_error = logging.getLogger("gunicorn.error")
@@ -155,8 +161,26 @@ def app_files_logging_setup(app):
         )
         operations_handler.set_name("operation")
         operations_logger.addHandler(operations_handler)
+        operations_logger.propagate = False
     
     app.op_logger = operations_logger
+
+    #: Initialize the sqlalchemy flask logger.
+    #: Note that this logger is not accessible by any internal flask library functions.
+    #: This is only accessible with the app.sqlalchemy_logger or current_app.sqlalchemy_logger attributes
+    sqlalchemy_logger = logging.getLogger("sqlalchemy.engine")
+
+    if not sqlalchemy_logger.handlers:
+        sqlalchemy_logger.setLevel(logging.INFO)
+        sqlalchemy_handler = build_rotating_handler(
+            os.path.join(sqlalchemy_dir, "sqlalchemy.log"),
+            logging.INFO
+        )
+        sqlalchemy_handler.set_name("sqlalchemy")
+        sqlalchemy_logger.addHandler(sqlalchemy_handler)
+        sqlalchemy_logger.propagate = False
+    
+    app.sqlalchemy_logger = sqlalchemy_logger
 
 def app_console_logging_setup(app):
     """
@@ -175,8 +199,24 @@ def app_console_logging_setup(app):
         operations_handler.set_name("operation")
         operations_handler.setFormatter(_formatter)
         operations_logger.addHandler(operations_handler)
+        operations_logger.propagate = False
     
     app.op_logger = operations_logger
+
+    sqlalchemy_logger = logging.getLogger("sqlalchemy.engine")
+
+    #: If the fetched logger exists, then it will have a configured handler. Otherwise, create one.
+    if not sqlalchemy_logger.handlers:
+        sqlalchemy_logger.setLevel(logging.INFO)
+
+        sqlalchemy_handler = logging.StreamHandler(stream=sys.stdout)
+        sqlalchemy_handler.setLevel(logging.INFO)
+        sqlalchemy_handler.set_name("sqlalchemy")
+        sqlalchemy_handler.setFormatter(_formatter)
+        sqlalchemy_logger.addHandler(sqlalchemy_handler)
+        sqlalchemy_logger.propagate = False
+
+    app.sqlalchemy_logger = sqlalchemy_logger
 
 def application_logging_setup(app):
     """
