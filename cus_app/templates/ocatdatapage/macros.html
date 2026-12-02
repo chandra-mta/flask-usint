@@ -19,12 +19,12 @@
     {% endif %}
 {% endmacro %}
 
-{% macro render_value(data, label) %}
+{% macro render_value(key, data, label) %}
     <th class="borderless-cell" style='padding-left:5px;'> {{ label }}: </th>
     {% if data == None %}
-    <td class="borderless-cell">NA</td>
+    <td id="{{ key }}" name="{{ key }}" class="borderless-cell">NA</td>
     {% else %}
-    <td class="borderless-cell">{{ data }}</td>
+    <td id="{{ key }}" name="{{ key }}" class="borderless-cell">{{ data }}</td>
     {% endif %}
 {% endmacro %}
 

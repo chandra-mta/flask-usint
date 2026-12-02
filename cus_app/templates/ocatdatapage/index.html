@@ -94,24 +94,24 @@
                 {{ocat_data.get('seq_nbr')}}
             </a>
         </td>
-        {{ render_value(ocat_data.get('status'), _LABELS.get('status')) }}
-        {{ render_value(ocat_data.get('obsid'), _LABELS.get('obsid')) }}
-        {{ render_value(ocat_data.get('proposal_number'), _LABELS.get('proposal_number')) }}
+        {{ render_value('status', ocat_data.get('status'), _LABELS.get('status')) }}
+        {{ render_value('obsid', ocat_data.get('obsid'), _LABELS.get('obsid')) }}
+        {{ render_value('proposal_number', ocat_data.get('proposal_number'), _LABELS.get('proposal_number')) }}
         </tr>
     </table>
     <table border=0>
         <tr>
-        {{ render_value(ocat_data.get('proposal_title'), _LABELS.get('proposal_title')) }} 
+        {{ render_value('proposal_title', ocat_data.get('proposal_title'), _LABELS.get('proposal_title')) }} 
         </tr>
         <tr>
-        {{ render_value(ocat_data.get('obs_ao_str'), _LABELS.get('obs_ao_str')) }}
+        {{ render_value('obs_ao_str', ocat_data.get('obs_ao_str'), _LABELS.get('obs_ao_str')) }}
         </tr>
     </table>
     <table border=0>
         <tr>
         {{ render_field(form.targname, size=20) }}
-        {{ render_value(ocat_data.get('si_mode'), _LABELS.get('si_mode')) }}
-        {{ render_value(ocat_data.get('aca_mode'), _LABELS.get('aca_mode')) }}
+        {{ render_value('si_mode', ocat_data.get('si_mode'), _LABELS.get('si_mode')) }}
+        {{ render_value('aca_mode', ocat_data.get('aca_mode'), _LABELS.get('aca_mode')) }}
         </tr>
     </table>
     <table border=0>
@@ -123,42 +123,42 @@
     </table>
     <table vorder=0>
         <tr>
-        {{ render_value(ocat_data.get('pi_name'), _LABELS.get('pi_name')) }}
-        {{ render_value(ocat_data.get('observer'), _LABELS.get('observer')) }}
+        {{ render_value('pi_name', ocat_data.get('pi_name'), _LABELS.get('pi_name')) }}
+        {{ render_value('observer', ocat_data.get('observer'), _LABELS.get('observer')) }}
         </tr>
         <tr>
-        {{ render_value(ocat_data.get('approved_exposure_time'), _LABELS.get('approved_exposure_time')) }}<td class="borderless-cell" style='text-align:left;'>(ksec)</td>
-        {{ render_value(ocat_data.get('rem_exp_time'), _LABELS.get('rem_exp_time')) }}<td class="borderless-cell">(ksec)</td>
+        {{ render_value('approved_exposure_time', ocat_data.get('approved_exposure_time'), _LABELS.get('approved_exposure_time')) }}<td class="borderless-cell" style='text-align:left;'>(ksec)</td>
+        {{ render_value('rem_exp_time', ocat_data.get('rem_exp_time'), _LABELS.get('rem_exp_time')) }}<td class="borderless-cell">(ksec)</td>
         </tr>
     </table>
     <table border=0>
         <tr>
-        {{ render_value(ocat_data.get('proposal_joint'), _LABELS.get('proposal_joint')) }}
+        {{ render_value('proposal_joint', ocat_data.get('proposal_joint'), _LABELS.get('proposal_joint')) }}
         </tr>
     </table>
         <div style='margin-left:40px;'>
         <table border=0>
             <tr>
-            {{ render_value(ocat_data.get('proposal_hst'), _LABELS.get('proposal_hst')) }}
+            {{ render_value('proposal_hst', ocat_data.get('proposal_hst'), _LABELS.get('proposal_hst')) }}
             <td class="borderless-cell">&#160;</td>
-            {{ render_value(ocat_data.get('proposal_noao'), _LABELS.get('proposal_noao')) }}
+            {{ render_value('proposal_noao', ocat_data.get('proposal_noao'), _LABELS.get('proposal_noao')) }}
             </tr>
             <tr>
-            {{ render_value(ocat_data.get('proposal_xmm'), _LABELS.get('proposal_xmm')) }}
+            {{ render_value('proposal_xmm', ocat_data.get('proposal_xmm'), _LABELS.get('proposal_xmm')) }}
             <td class="borderless-cell">&#160;</td>
-            {{ render_value(ocat_data.get('proposal_rxte'), _LABELS.get('proposal_rxte')) }}
+            {{ render_value('proposal_rxte', ocat_data.get('proposal_rxte'), _LABELS.get('proposal_rxte')) }}
             </tr>
             <tr>
-            {{ render_value(ocat_data.get('proposal_vla'), _LABELS.get('proposal_vla')) }}
+            {{ render_value('proposal_vla', ocat_data.get('proposal_vla'), _LABELS.get('proposal_vla')) }}
             <td class="borderless-cell">&#160;</td>
-            {{ render_value(ocat_data.get('proposal_vlba'), _LABELS.get('proposal_vlba')) }}
+            {{ render_value('proposal_vlba', ocat_data.get('proposal_vlba'), _LABELS.get('proposal_vlba')) }}
             </tr>
         </table>
         </div>
     <table>
         <tr>
-        {{ render_value(ocat_data.get('soe_st_sched_date'), _LABELS.get('soe_st_sched_date')) }}
-        {{ render_value(ocat_data.get('lts_lt_plan'), _LABELS.get('lts_lt_plan')) }}
+        {{ render_value('soe_st_sched_date', ocat_data.get('soe_st_sched_date'), _LABELS.get('soe_st_sched_date')) }}
+        {{ render_value('lts_lt_plan', ocat_data.get('lts_lt_plan'), _LABELS.get('lts_lt_plan')) }}
         </tr>
     </table>
 
@@ -173,18 +173,21 @@
         <tr>
         {{ render_field(form.ra_hms) }}
         {{ render_field(form.dec_dms) }}
-        {{ render_value(ocat_data.get('planned_roll'), _LABELS.get('planned_roll')) }}
+        {{ render_value('planned_roll', ocat_data.get('planned_roll'), _LABELS.get('planned_roll')) }}
         </tr>
         <tr>
-        {{ render_value(ocat_data.get('ra'), _LABELS.get('ra')) }}
-        {{ render_value(ocat_data.get('dec'), _LABELS.get('dec')) }}
-        {{ render_value(ocat_data.get('soe_roll'), _LABELS.get('soe_roll')) }}
+        {{ render_value('ra', display_ra, _LABELS.get('ra')) }}
+        {{ render_value('dec', display_dec, _LABELS.get('dec')) }}
+        {{ render_value('soe_roll', ocat_data.get('soe_roll'), _LABELS.get('soe_roll')) }}
         </tr>
     </table>
     <p style="padding-top:10px">
     Enter RA and Dec in HMS/DMS format (separated by colons, 
     e.g. 16:22:04.8 -27:43:04.0) then click:
-    to update the decimal RA/Dec values.
+    <button type="button" onclick="updateCoordinates()">
+            Convert Coordinates
+        </button>
+    to update the decimal RA/Dec values. This does not submit revision data to the server.
     </p>
     <table border=0>
         <tr>
@@ -196,7 +199,7 @@
         {{ render_field(form.focus_offset) }}<td class="borderless-cell">(mm)</td>
         </tr>
         <tr>
-        {{ render_value(ocat_data.get('raster_scan'), _LABELS.get('raster_scan')) }}
+        {{ render_value('raster_scan', ocat_data.get('raster_scan'), _LABELS.get('raster_scan')) }}
         <td class="borderless-cell" cellspan=2> &#160;</td>
         </tr>
     </table>
@@ -337,7 +340,7 @@
     <table border=0>
         <tr>{{ render_field(form.constr_in_remarks) }}</tr>
         <tr>{{ render_field(form.pointing_constraint) }}</tr>
-        <tr>{{ render_value(ocat_data.get('phase_constraint_flag'), _LABELS.get('phase_constraint_flag')) }}</tr>
+        <tr>{{ render_value('phase_constraint_flag', ocat_data.get('phase_constraint_flag'), _LABELS.get('phase_constraint_flag')) }}</tr>
         {% if ocat_data.get('phase_constraint_flag') in ['Y', 'P'] %}
             <tr>
                 {{ render_field(form.phase_epoch) }}
@@ -353,7 +356,7 @@
             </tr>
         {% endif %}            
         <tr>
-            {{ render_value(ocat_data.get('group_id'), _LABELS.get('group_id')) }}
+            {{ render_value('group_id', ocat_data.get('group_id'), _LABELS.get('group_id')) }}
             {{ render_field(form.monitor_flag) }}
         </tr>
         <tr>
@@ -465,7 +468,7 @@
             </table>
             <table>
                 <tr>
-                {{ render_value(ocat_data.get('dropped_chip_count'), _LABELS.get('dropped_chip_count')) }}
+                {{ render_value('dropped_chip_count', ocat_data.get('dropped_chip_count'), _LABELS.get('dropped_chip_count')) }}
                 <tr>
             </table>
         
@@ -607,13 +610,13 @@
         {% else %}
             <table>
                 <tr>
-                {{ render_value(ocat_data.get('tooid'), _LABELS.get('tooid')) }}
+                {{ render_value('tooid', ocat_data.get('tooid'), _LABELS.get('tooid')) }}
                 </tr>
                 <tr>
-                {{ render_value(ocat_data.get('too_trig'), _LABELS.get('too_trig')) }}
+                {{ render_value('too_trig', ocat_data.get('too_trig'), _LABELS.get('too_trig')) }}
                 </tr>
                 <tr>
-                {{ render_value(ocat_data.get('too_type'), _LABELS.get('too_type')) }}
+                {{ render_value('too_type', ocat_data.get('too_type'), _LABELS.get('too_type')) }}
                 </tr>
                 <tr>
             </table>
@@ -622,16 +625,16 @@
                 Exact response window (days):
                 <span style='padding-right:30px;'></span>
                 </th>
-                {{ render_value(ocat_data.get('too_start'), _LABELS.get('too_start')) }}
-                {{ render_value(ocat_data.get('too_stop'), _LABELS.get('too_stop')) }}
+                {{ render_value('too_start', ocat_data.get('too_start'), _LABELS.get('too_start')) }}
+                {{ render_value('too_stop', ocat_data.get('too_stop'), _LABELS.get('too_stop')) }}
                 </tr>
             </table>
             <table>
                 <tr>
-                {{ render_value(ocat_data.get('too_followup'), _LABELS.get('too_followup')) }}
+                {{ render_value('too_followup', ocat_data.get('too_followup'), _LABELS.get('too_followup')) }}
                 </tr>
                 <tr>
-                {{ render_value(ocat_data.get('too_remarks'), _LABELS.get('too_remarks')) }}
+                {{ render_value('too_remarks', ocat_data.get('too_remarks'), _LABELS.get('too_remarks')) }}
                 </tr>
             </table>
         {% endif %}
