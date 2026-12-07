@@ -75,7 +75,7 @@ from baseconfig import _BASE_ENGINE_OPTIONS
 
 #: --- Databases
 #: Do NOT set SQLALCHEMY_DATABASE_URI. The application refuses to start if it is set.
-#: _BASE_ENGINE_OPTIONS holds the shared engine settings (connection pool, SQLite lock timeout, hidden log parameters), so only the url and logging_name differ per bind.
+#: _BASE_ENGINE_OPTIONS holds the shared engine settings (connection pool, SQLite lock timeout, SQL parameter logging), so only the url and logging_name differ per bind.
 #: logging_name is required. It names each bind's SQLAlchemy logger and log file (instance/logs/<server>/sqlalchemy/<logging_name>.log).
 SQLALCHEMY_BINDS = {
     "app": _BASE_ENGINE_OPTIONS | {
