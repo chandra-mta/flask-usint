@@ -45,6 +45,7 @@ ssh cus@r2d2-v
         - `logs/<web_server_machine>/error`
         - `logs/<web_server_machine>/operation`
         - `logs/<web_server_machine>/sqlalchemy`
+        - `logs/<web_server_machine>/audit` (Written by both the gunicorn workers and the `cus` user CLI commands and cron jobs.)
     - Symlinks to the Usint databases. The following is a workable example
         - test_usint.db -> /data/mta4/CUS/Data_v2.1/test_usint.db
         - usint.db -> /data/mta4/CUS/Data_v2.1/usint.db
