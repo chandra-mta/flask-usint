@@ -52,8 +52,9 @@ class BaseConfig(object):
     # --- SQLAlchemy
     #
     #: With relative database URI's Flask_SQLAlchemy will automatically path the database URI to the instance folder.
-    #: In order to store the server side sessions in a separate database, we need to define a bind for the sessions database.
-    #: This is done in the create_app() function in cus_app/__init__.py after the SQLAlchemy instance is created and the app is instantiated.
+    #: In order to store the server side sessions in a separate database, we define two binds: "app" for the Usint models
+    #: and "sessions" for the Flask-Session server-side session table. There is intentionally no SQLALCHEMY_DATABASE_URI.
+    #: Each installation overrides SQLALCHEMY_BINDS in its instance/config.py. See the 'Instance config.py Example' section of installation.md.
     SQLALCHEMY_BINDS = {
             "app": _BASE_ENGINE_OPTIONS | {"url": "sqlite:///test_usint.db", "logging_name": "app"},
             "sessions": _BASE_ENGINE_OPTIONS | {"url": "sqlite:///sessions.db", "logging_name": "sessions"}

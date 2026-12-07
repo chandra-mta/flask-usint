@@ -31,8 +31,8 @@ ssh cus@r2d2-v
 
 4. Following the copy of the application source code files, check the  `$APP_ROOT/instance` subdirectory, with the app root selected during the installation.
     The following files and configurations settings are necessary for each installation of the application, though it's likely you will use the already existing instance for each installation.
-    - `config.py` (Configuration values which override the baseconfig.py file. This is good for changing the default dev behavior to official testing or production behavior.)
-        - SQLALCHEMY_DATABASE_URI
+    - `config.py` (Configuration values which override the baseconfig.py file. This is good for changing the default dev behavior to official testing or production behavior. See [Instance config.py Example](#instance-configpy-example) below.)
+        - SQLALCHEMY_BINDS (Do **not** set SQLALCHEMY_DATABASE_URI. The application refuses to start if it is set.)
         - HTTP_ADDRESS
         - MAIL_SUPPRESS_SEND
         - TEST_DATABASE
@@ -45,6 +45,62 @@ ssh cus@r2d2-v
         - `logs/<web_server_machine>/access`
         - `logs/<web_server_machine>/error`
         - `logs/<web_server_machine>/operation`
+        - `logs/<web_server_machine>/sqlalchemy`
     - Symlinks to the Usint databases. The following is a workable example
         - test_usint.db -> /data/mta4/CUS/Data_v2.1/test_usint.db
         - usint.db -> /data/mta4/CUS/Data_v2.1/usint.db
+    - The server-side sessions database, `sessions.db`. This is created automatically (with its `sessions` table) the first time the application starts.
+        It only holds temporary web session data, so it does not need to be backed up or synced between installations.
+        The gunicorn workers must be able to write to both the file and the directory containing it, since SQLite creates a journal file alongside it.
+
+# Instance config.py Example
+
+The `instance` folder is not tracked in the git repository and is not created by `install.sh`, so each installation's `instance/config.py` must be written by hand.
+Copy the example below into `$APP_ROOT/instance/config.py` and edit the values for the installation (localhost, test, or production).
+
+The application uses two SQLAlchemy binds instead of a single `SQLALCHEMY_DATABASE_URI`:
+- `app`: The Usint revision database (`usint.db` or `test_usint.db`). Every model in `cus_app/models.py` is bound here with `__bind_key__ = "app"`.
+- `sessions`: The Flask-Session server-side session database (`sessions.db`), selected by `SESSION_SQLALCHEMY_BIND_KEY` in `baseconfig.py`.
+
+Because the models only use the `app` bind, a `SQLALCHEMY_DATABASE_URI` setting would be ignored and the models would silently fall back to the `baseconfig.py` default (`test_usint.db`).
+To prevent this, `create_app()` raises a `RuntimeError` at startup if `SQLALCHEMY_DATABASE_URI` is set. Older instance configs must replace it with `SQLALCHEMY_BINDS`.
+
+Relative sqlite URIs (three slashes, `sqlite:///usint.db`) resolve to the installation's `instance` folder. Use four slashes for an absolute path (`sqlite:////data/mta4/CUS/Data_v2.1/usint.db`).
+
+```python
+"""
+instance/config.py: Installation specific configuration for <localhost | test | production>.
+Values here override baseconfig.BaseConfig.
+"""
+from baseconfig import _BASE_ENGINE_OPTIONS
+
+#: --- Databases
+#: Do NOT set SQLALCHEMY_DATABASE_URI. The application refuses to start if it is set.
+#: _BASE_ENGINE_OPTIONS holds the shared engine settings (connection pool, SQLite lock timeout), so only the url and logging_name differ per bind.
+SQLALCHEMY_BINDS = {
+    "app": _BASE_ENGINE_OPTIONS | {
+        "url": "sqlite:///usint.db",        #: Production. Use "sqlite:///test_usint.db" for the test and localhost installations.
+        "logging_name": "app",
+    },
+    "sessions": _BASE_ENGINE_OPTIONS | {
+        "url": "sqlite:///sessions.db",     #: Server-side web sessions. Created automatically on first startup.
+        "logging_name": "sessions",
+    },
+}
+TEST_DATABASE = False                       #: True for the test and localhost installations.
+
+#: --- Security
+SECRET_KEY = "<installation specific secret key>"
+
+#: --- Mail
+MAIL_SUPPRESS_SEND = False                  #: True for localhost to avoid sending emails.
+
+#: --- Server pathing
+AUTH_DIR = "/data/mta4/CUS/authorization"   #: CXC web servers cannot read /home. Omit on localhost to keep the baseconfig.py default.
+HTTP_ADDRESS = "<installation specific address>"
+
+#: --- Logging
+LOGGING_MODE = "files"                      #: 'files' for gunicorn servers, 'console' for local development.
+```
+
+After writing or updating `instance/config.py`, run the CLI `create-tables` command once so that all tables exist in both databases before the gunicorn workers start.
