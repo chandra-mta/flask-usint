@@ -16,8 +16,19 @@ See cus_app/configurations/memo.md for more details.
 
 """
 
-import os
 from datetime import timedelta
+
+
+_BASE_ENGINE_OPTIONS = {
+    'echo': False,
+    "pool_pre_ping": True,
+    "pool_recycle": 1800,
+    "pool_size": 5,
+    "max_overflow": 10,
+    "pool_timeout": 10,
+    "connect_args": {
+        "timeout": 15}
+    }
 
 class BaseConfig(object):
     """
@@ -41,24 +52,20 @@ class BaseConfig(object):
     # --- SQLAlchemy
     #
     #: With relative database URI's Flask_SQLAlchemy will automatically path the database URI to the instance folder.
-    SQLALCHEMY_DATABASE_URI = "sqlite:///test_usint.db"
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {
-        'echo': False,
-        "pool_pre_ping": True,
-        "pool_recycle": 1800,
-        "pool_size": 5,
-        "max_overflow": 10,
-        "pool_timeout": 10,
-        "connect_args": {
-            "timeout": 15}
+    #: In order to store the server side sessions in a separate database, we need to define a bind for the sessions database.
+    #: This is done in the create_app() function in cus_app/__init__.py after the SQLAlchemy instance is created and the app is instantiated.
+    SQLALCHEMY_BINDS = {
+            "app": _BASE_ENGINE_OPTIONS | {"url": "sqlite:///test_usint.db", "logging_name": "app"},
+            "sessions": _BASE_ENGINE_OPTIONS | {"url": "sqlite:///sessions.db", "logging_name": "sessions"}
         }
+    SQLALCHEMY_TRACK_MODIFICATIONS = False #: Transactions are still recorded through separate logging instantiation. This jsut prevents it from emitting Blinker signals.
     #
     # --- Session Settings
     #
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
     SESSION_REFRESH_EACH_REQUEST = False
     SESSION_TYPE = 'sqlalchemy' #: Must set SQLAlchemy instance for session once database connection is instantiated
+    SESSION_SQLALCHEMY_BIND_KEY = "sessions"
     #
     # --- Directory Pathing
     #
