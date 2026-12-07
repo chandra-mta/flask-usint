@@ -31,6 +31,8 @@ or a rollback (status "rolled_back"). A unit is only written if it contains chan
         ]
     }
 
+A change from a flush that failed (e.g. a constraint violation) is marked "failed_flush": true, and new instances in it have no primary key yet.
+
 Only primary keys, changed column names, and bulk statement WHERE clause parameters are recorded, not column values.
 Use the primary keys to fetch the current values from the database. Deleted rows can no longer be fetched.
 
@@ -81,6 +83,7 @@ def init_audit(app):
         return
 
     for event_name, listener in (
+        ("before_flush", _before_flush),
         ("after_flush", _after_flush),
         ("do_orm_execute", _do_orm_execute),
         ("after_commit", _after_commit),
@@ -178,17 +181,36 @@ def _report_failure(hook):
 # --- Session event listeners
 #
 
+def _before_flush(session, flush_context, instances):
+    """
+    Record the changes a flush is about to write. If the flush fails (e.g. a constraint violation), SQLAlchemy discards
+    the pending instances before the error is logged, so this record is the only trace of the attempted changes.
+    On a successful flush, _after_flush replaces it with the final description, including new primary keys.
+    """
+    try:
+        bind_keys = _audited_bind_keys()
+        if bind_keys:
+            session.info[_FLUSHING_KEY] = _describe_session_changes(session, bind_keys)
+    except Exception:
+        _report_failure("before_flush")
+
 def _after_flush(session, flush_context):
     """
     Record the changes of each flush. Inside after_flush the session's new/dirty/deleted collections and attribute history
     still show the pre-flush state, while new instances already have their autoincrement primary keys.
     """
     try:
+        session.info.pop(_FLUSHING_KEY, None)
         bind_keys = _audited_bind_keys()
         if bind_keys:
             session.info.setdefault(_PENDING_KEY, []).extend(_describe_session_changes(session, bind_keys))
     except Exception:
         _report_failure("after_flush")
+
+def _failed_flush_changes(session, pop=False):
+    """Changes of a flush that started but never finished, marked with "failed_flush": True."""
+    changes = session.info.pop(_FLUSHING_KEY, None) if pop else session.info.get(_FLUSHING_KEY)
+    return [change | {"failed_flush": True} for change in (changes or [])]
 
 def _do_orm_execute(orm_execute_state):
     """
@@ -233,7 +255,7 @@ def _after_rollback(session):
 def _end_unit(session, status):
     """Write the transaction's changes as one unit of work, and keep it in flask.g for error context."""
     try:
-        changes = session.info.pop(_PENDING_KEY, None)
+        changes = session.info.pop(_PENDING_KEY, []) + _failed_flush_changes(session, pop=True)
         if not changes:
             return
         unit = {
@@ -265,7 +287,7 @@ def error_context():
     context = {"source": _source(), "units": g.get(_G_UNITS, [])}
     if db.session.registry.has():
         session = db.session()
-        context["uncommitted"] = list(session.info.get(_PENDING_KEY, []))
+        context["uncommitted"] = list(session.info.get(_PENDING_KEY, [])) + _failed_flush_changes(session)
         context["unflushed"] = _describe_session_changes(session, _audited_bind_keys())
     return context
 
