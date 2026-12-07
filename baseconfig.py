@@ -66,13 +66,24 @@ class BaseConfig(object):
     #: Log level of each bind's SQLAlchemy engine logger (sqlalchemy.engine.Engine.<logging_name>), keyed by bind key. See setup_logging.py.
     #: Files mode writes to instance/logs/<server>/sqlalchemy/<logging_name>.log, console mode writes to stdout.
     #: - "WARNING": Default. Only engine warnings and errors. SQL statements are not logged.
-    #: - "INFO": Every SQL statement and transaction BEGIN/COMMIT/ROLLBACK, with parameter values hidden. For debugging only, as this is high volume.
+    #: - "INFO": Every SQL statement and transaction BEGIN/COMMIT/ROLLBACK, with parameter values unless hide_parameters is True. For debugging only, as this is high volume.
     #: - "DEBUG": INFO plus every result row. Avoid outside of local development.
     SQLALCHEMY_LOG_LEVELS = {
         "app": "WARNING",
         "sessions": "WARNING"
     }
     SQLALCHEMY_TRACK_MODIFICATIONS = False #: Transactions are still recorded through separate logging instantiation. This jsut prevents it from emitting Blinker signals.
+    #
+    # --- Database Audit Log
+    #
+    #: JSON Lines log of every unit of database work on the audited binds (instance/logs/<server>/audit/audit.jsonl).
+    #: Records the request (user, endpoint), and the primary keys and changed column names of each change. Column values are not recorded.
+    #: Also appended to the error.log and error emails, to show the database work the user was performing when an error occurred.
+    #: See cus_app/supple/audit.py.
+    AUDIT_LOG_ENABLED = True
+    AUDIT_BIND_KEYS = ("app",) #: The "sessions" bind is not audited, as it only holds temporary web session data.
+    AUDIT_LOG_MAX_BYTES = 5 * 1024 * 1024 #: 5 MB per file
+    AUDIT_LOG_BACKUP_COUNT = 10 #: Rotated files kept (audit.jsonl.1 ... audit.jsonl.10)
     #
     # --- Session Settings
     #
