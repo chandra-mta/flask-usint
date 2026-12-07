@@ -20,7 +20,11 @@ from datetime import timedelta
 
 
 _BASE_ENGINE_OPTIONS = {
+    #: SQL statement logging is controlled by SQLALCHEMY_LOG_LEVELS and setup_logging.py, not echo. Keep echo False so SQLAlchemy does not add its own stdout handler.
     'echo': False,
+    #: Hides bound parameter values with a placeholder in SQL logs and exception messages.
+    #: Parameter values include revision data and the serialized Flask-Session data blob.
+    "hide_parameters": False,
     "pool_pre_ping": True,
     "pool_recycle": 1800,
     "pool_size": 5,
@@ -59,6 +63,15 @@ class BaseConfig(object):
             "app": _BASE_ENGINE_OPTIONS | {"url": "sqlite:///test_usint.db", "logging_name": "app"},
             "sessions": _BASE_ENGINE_OPTIONS | {"url": "sqlite:///sessions.db", "logging_name": "sessions"}
         }
+    #: Log level of each bind's SQLAlchemy engine logger (sqlalchemy.engine.Engine.<logging_name>), keyed by bind key. See setup_logging.py.
+    #: Files mode writes to instance/logs/<server>/sqlalchemy/<logging_name>.log, console mode writes to stdout.
+    #: - "WARNING": Default. Only engine warnings and errors. SQL statements are not logged.
+    #: - "INFO": Every SQL statement and transaction BEGIN/COMMIT/ROLLBACK, with parameter values hidden. For debugging only, as this is high volume.
+    #: - "DEBUG": INFO plus every result row. Avoid outside of local development.
+    SQLALCHEMY_LOG_LEVELS = {
+        "app": "WARNING",
+        "sessions": "WARNING"
+    }
     SQLALCHEMY_TRACK_MODIFICATIONS = False #: Transactions are still recorded through separate logging instantiation. This jsut prevents it from emitting Blinker signals.
     #
     # --- Session Settings
