@@ -1,5 +1,22 @@
 # Database
 
+## Binds
+
+The application connects to two SQLite database files through Flask-SQLAlchemy binds, defined by `SQLALCHEMY_BINDS` in `baseconfig.py` and overridden per installation in `instance/config.py` (see the `Instance config.py Example` section of `installation.md`).
+
+| Bind key | Database file | Contents |
+| --- | --- | --- |
+| `app` | `usint.db` / `test_usint.db` | Usint revision tables. Every model in `cus_app/models.py` sets `__bind_key__ = "app"`. |
+| `sessions` | `sessions.db` | Flask-Session server-side session table (`sessions`), selected by `SESSION_SQLALCHEMY_BIND_KEY`. |
+
+There is intentionally no default database (`SQLALCHEMY_DATABASE_URI`), and `create_app()` refuses to start if one is set. This affects code that works with engines or table metadata directly, such as the CLI tools:
+- Use `db.engines["app"]` (or `db.engines["sessions"]`). `db.engine` refers to the default database and raises `KeyError`.
+- Use `db.metadatas["app"].sorted_tables`. Models with a bind key are registered in that bind's metadata, so `db.Model.metadata` (the default bind) contains no tables.
+- ORM queries through `db.session` (e.g. `db.session.execute(select(Revision))`) are routed to the correct bind automatically. A raw `text()` statement has no model to route by, so execute it on an engine or a bind-specific connection instead.
+- `db.create_all()` creates the tables of every bind.
+
+Note that `db.session` is shared between both binds. Flask-Session commits `db.session` whenever it saves a server-side session, which also commits any pending Usint changes. The separate files reduce lock contention between session writes and revision writes, but do not separate their transactions.
+
 ## Pragma
 
 The Usint SQLite revision database has certain PRAGMA settings to configure the database engine and connection behavior such that our database
@@ -26,6 +43,7 @@ https://www.sqlite.org/pragma.html
 ### Per-Connection:
 
 The per-connection pragma settings are set anytime the application starts a connection with the SQLAlchemy engine, as located in the `cus_app/__init__.py` file.
+The event listener is registered on every SQLAlchemy `Engine`, so these settings apply to both the `app` and `sessions` binds.
 
 - `foreign_keys`: The foreign key constraint enforces referential integrity between two table columns by requiring a reference match in one table to match the primary key's in another table. This connects table entires such as the `revisions` table to their corresponding `signoffs` entry or their `requests` and `originals` entires.
     - `PRAGMA foreign_keys=ON;`

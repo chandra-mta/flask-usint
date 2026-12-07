@@ -1,8 +1,10 @@
 """
 Database CLI commands
 
-:NOTE: Since the flask-usint application is built to only connect to one database at a time,
-    we cannot instantiate the app to directly use its database connections.
+:NOTE: The flask-usint application connects to two SQLAlchemy binds defined by SQLALCHEMY_BINDS: "app" (Usint revision database)
+    and "sessions" (Flask-Session server-side session database). There is no default database, so use db.engines[<bind>]
+    and db.metadatas[<bind>] rather than db.engine and db.Model.metadata, which are empty/unset.
+    Commands which compare two Usint databases (e.g. production and test) cannot use a single app instance's connections.
     Instead, we manually create these connections and import database ORMs.
 """
 
@@ -13,6 +15,10 @@ from urllib.parse import urlparse
 from .core import db, with_app_context, models, supple
 import json
 from datetime import datetime, timedelta
+
+#: SQLAlchemy bind keys, matching SQLALCHEMY_BINDS in baseconfig.py and each installation's instance/config.py
+_APP_BIND = "app"
+_SESSIONS_BIND = "sessions"
 
 def _grab_now():
     return datetime.now()
@@ -64,6 +70,7 @@ def create_tables():
 
     If the database tables have been manipulated in some way, or the server-side session table dropped,
     then run this script which creates a single application context to generate the tables for this installation.
+    Tables are created in every bind: the Usint tables in the "app" database and the server-side session table in the "sessions" database.
     """
     db.create_all()
 
@@ -83,11 +90,17 @@ def _runpragcheck(engine):
     }
 
 @with_app_context
-def _pragcheck_default_config():
-    """Pull app default config uri"""
-    uri = db.engine.url
+def _pragcheck_default_config(bind):
+    """
+    Pull the configured uri for the given bind key ("app" or "sessions").
+    There is no default engine (db.engine) since the application only defines SQLALCHEMY_BINDS.
+    """
+    uri = db.engines[bind].url
     engine = create_engine(uri, echo=False)
-    return _runpragcheck(engine)
+    try:
+        return _runpragcheck(engine)
+    finally:
+        engine.dispose()
 
 def _pragcheck_uri(uri):
     """Format argument uri"""
@@ -106,18 +119,28 @@ def _echo_pragcheck(pragcheck):
     click.secho(f"User Version: {pragcheck['user_version']}", fg="cyan")
 
 @click.command("pragma-check")
-@click.option("--uri", default=None, help="SQLite URI (or filepath) to database for check. Defaults to App Default.")
-def pragma_check(uri):
+@click.option("--uri", default=None, help="SQLite URI (or filepath) to database for check. Overrides --bind.")
+@click.option(
+    "--bind",
+    type=click.Choice([_APP_BIND, _SESSIONS_BIND]),
+    default=_APP_BIND,
+    show_default=True,
+    help="Configured SQLAlchemy bind of this installation to check when --uri is not given."
+)
+def pragma_check(uri, bind):
     """
     \b
     Runs SQL pragma statements to check database validity.
     - integrity_check: checks for low-level database file corruption.
     - foreign_key_check: checks for logic. missing parent keys, broken references.
     - user_version: checks usint database version. Defined by admin.
+    \b
+    Without --uri, checks this installation's configured database for the --bind key
+    ("app" Usint revision database by default, or "sessions" server-side session database).
     """
 
     if uri is None:
-        pragcheck = _pragcheck_default_config()
+        pragcheck = _pragcheck_default_config(bind)
     else:
         pragcheck = _pragcheck_uri(uri)
 
@@ -182,7 +205,12 @@ def sync_test_database(prod_uri, test_uri, force):
 
     #: Pragma check has been passed. Proceed with sync.
     prod_engine.dispose()
-    tables = db.Model.metadata.sorted_tables #: Auto sorted by foreign key dependence
+    #: Only the Usint "app" bind tables are synced. The models declare __bind_key__ = "app", so they are registered in
+    #: db.metadatas["app"], not db.Model.metadata (the empty default bind). The "sessions" bind table is never synced.
+    tables = db.metadatas[_APP_BIND].sorted_tables #: Auto sorted by foreign key dependence
+    if not tables:
+        test_engine.dispose()
+        raise click.ClickException(f"No tables registered for the '{_APP_BIND}' bind. Check the __bind_key__ of the models in cus_app/models.py.")
 
     if not force and not click.confirm("Are you sure you want to sync the test database with the production database? This will overwrite the test database."):
         return
@@ -200,7 +228,12 @@ def sync_test_database(prod_uri, test_uri, force):
             table_name = table.name
             click.secho(f"Syncing table: {table_name}", fg="yellow")
             conn.execute(text(f"DELETE FROM main.{table_name}"))
-            conn.execute(text(f"INSERT INTO main.{table_name} SELECT * FROM prod.{table_name}"))
+            #: Name the columns explicitly (from the model) so SQLite matches them by name, not by position.
+            #: A column added with ALTER TABLE ADD COLUMN is always appended last, while create_all() uses the model declaration order,
+            #: so two databases with the same columns can store them in different orders. SELECT * would silently swap values between them.
+            #: A column missing from either database raises "no such column" here, rolling back the whole sync.
+            columns = ", ".join(f'"{column.name}"' for column in table.columns)
+            conn.execute(text(f"INSERT INTO main.{table_name} ({columns}) SELECT {columns} FROM prod.{table_name}"))
 
         #: Run pragma check again to ensure integrity
         conn.execute(text("PRAGMA foreign_keys=ON"))

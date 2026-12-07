@@ -29,6 +29,12 @@ This module handles the setup of three distinct python loggers for each distinct
 
 - operation.log: This logger named `operations` is instantiated or fetched during the flask application creation. This logger exists specifically for logging normal operations
     of the Flask Usint application. For example, anytime a revision is submitted, this logger is access and written to log the obsid, revision number, and submitting user.
+
+- sqlalchemy/<logging_name>.log: One logger per SQLAlchemy bind in SQLALCHEMY_BINDS, named `sqlalchemy.engine.Engine.<logging_name>` by SQLAlchemy
+    (e.g. `sqlalchemy.engine.Engine.app` for the Usint database and `sqlalchemy.engine.Engine.sessions` for the server-side session database).
+    The level of each is set by the SQLALCHEMY_LOG_LEVELS configuration, keyed by bind key, and defaults to WARNING so SQL statements are not logged.
+    Engines created without a logging_name (e.g. the CLI's direct create_engine() connections) use the unconfigured `sqlalchemy.engine.Engine` logger.
+    https://docs.sqlalchemy.org/en/20/core/engines.html#configuring-logging
 """
 
 import os
@@ -60,6 +66,12 @@ def build_rotating_handler(path, level):
 
     return handler
 
+def _build_stdout_handler(logging_name=None):
+    """Build a stdout handler with no level, so the logger level alone controls what is written. logging_name is unused."""
+    handler = logging.StreamHandler(stream=sys.stdout)
+    handler.setFormatter(_formatter)
+    return handler
+
 def build_smtp_handler(level, server):
     """
     This mail handler emails all code errors passed the the gunicorn.error logger,
@@ -83,6 +95,40 @@ def build_smtp_handler(level, server):
     handler.setLevel(level)
 
     return handler
+
+def sqlalchemy_bind_logging_setup(app, build_handler):
+    """
+    Configure a separate logger for each SQLAlchemy bind in SQLALCHEMY_BINDS.
+
+    SQLAlchemy names an engine's logger `sqlalchemy.engine.Engine.<logging_name>`, using the logging_name engine option of the bind.
+    The level of each logger is read from SQLALCHEMY_LOG_LEVELS (keyed by bind key, default WARNING) and is always reapplied,
+    while a handler is only added the first time the logger is configured in this process.
+    The handler level is left unset so that the logger level alone controls what is written.
+
+    :param build_handler: Function taking the bind's logging_name and returning a new logging handler.
+    :return: Dictionary of the configured loggers, keyed by bind key.
+    """
+    levels = app.config.get("SQLALCHEMY_LOG_LEVELS", {})
+    bind_loggers = {}
+
+    for bind_key, options in app.config.get("SQLALCHEMY_BINDS", {}).items():
+        logging_name = options.get("logging_name") if isinstance(options, dict) else None
+        if not logging_name:
+            #: Without a logging_name, the engine logs to the shared sqlalchemy.engine.Engine logger and cannot be separated by bind.
+            raise ValueError(f"SQLALCHEMY_BINDS['{bind_key}'] must set a 'logging_name' engine option for its SQLAlchemy logger.")
+
+        bind_logger = logging.getLogger(f"sqlalchemy.engine.Engine.{logging_name}")
+        bind_logger.setLevel(levels.get(bind_key, "WARNING"))
+
+        if not bind_logger.handlers:
+            bind_handler = build_handler(logging_name)
+            bind_handler.set_name(f"sqlalchemy_engine_{logging_name}")
+            bind_logger.addHandler(bind_handler)
+            bind_logger.propagate = False
+
+        bind_loggers[bind_key] = bind_logger
+
+    return bind_loggers
 
 def server_logging_setup(app_root):
     """
@@ -165,22 +211,15 @@ def app_files_logging_setup(app):
     
     app.op_logger = operations_logger
 
-    #: Initialize the sqlalchemy flask logger.
-    #: Note that this logger is not accessible by any internal flask library functions.
-    #: This is only accessible with the app.sqlalchemy_logger or current_app.sqlalchemy_logger attributes
-    sqlalchemy_logger = logging.getLogger("sqlalchemy.engine")
-
-    if not sqlalchemy_logger.handlers:
-        sqlalchemy_logger.setLevel(logging.INFO)
-        sqlalchemy_handler = build_rotating_handler(
-            os.path.join(sqlalchemy_dir, "sqlalchemy.log"),
-            logging.INFO
+    #: Initialize one SQLAlchemy engine logger per database bind, each writing to its own rotating file.
+    #: Accessible with the app.sqlalchemy_loggers or current_app.sqlalchemy_loggers dictionary, keyed by bind key.
+    app.sqlalchemy_loggers = sqlalchemy_bind_logging_setup(
+        app,
+        lambda logging_name: build_rotating_handler(
+            os.path.join(sqlalchemy_dir, f"{logging_name}.engine.log"),
+            logging.NOTSET
         )
-        sqlalchemy_handler.set_name("sqlalchemy")
-        sqlalchemy_logger.addHandler(sqlalchemy_handler)
-        sqlalchemy_logger.propagate = False
-    
-    app.sqlalchemy_logger = sqlalchemy_logger
+    )
 
 def app_console_logging_setup(app):
     """
@@ -203,20 +242,9 @@ def app_console_logging_setup(app):
     
     app.op_logger = operations_logger
 
-    sqlalchemy_logger = logging.getLogger("sqlalchemy.engine")
-
-    #: If the fetched logger exists, then it will have a configured handler. Otherwise, create one.
-    if not sqlalchemy_logger.handlers:
-        sqlalchemy_logger.setLevel(logging.INFO)
-
-        sqlalchemy_handler = logging.StreamHandler(stream=sys.stdout)
-        sqlalchemy_handler.setLevel(logging.INFO)
-        sqlalchemy_handler.set_name("sqlalchemy")
-        sqlalchemy_handler.setFormatter(_formatter)
-        sqlalchemy_logger.addHandler(sqlalchemy_handler)
-        sqlalchemy_logger.propagate = False
-
-    app.sqlalchemy_logger = sqlalchemy_logger
+    #: Initialize one SQLAlchemy engine logger per database bind, each writing to stdout.
+    #: Accessible with the app.sqlalchemy_loggers or current_app.sqlalchemy_loggers dictionary, keyed by bind key.
+    app.sqlalchemy_loggers = sqlalchemy_bind_logging_setup(app, _build_stdout_handler)
 
 def application_logging_setup(app):
     """

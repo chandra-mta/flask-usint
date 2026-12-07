@@ -68,6 +68,66 @@ Options:
 0 2 * * * cd /proj/web-cxc/wsgi-scripts/cus; /proj/sot/mta/envs/python_web_apps/bin/python cli.py schedule maintain-schedule
 ```
 
+## Database Category
+
+These commands create, check, and sync the installation's SQLite databases.
+
+The application uses two SQLAlchemy binds, configured by `SQLALCHEMY_BINDS` in the installation's `instance/config.py` (see `installation.md`):
+- `app`: The Usint revision database (`usint.db` or `test_usint.db`).
+- `sessions`: The Flask-Session server-side session database (`sessions.db`).
+
+There is no default database (`SQLALCHEMY_DATABASE_URI`), so CLI code must select a bind explicitly with `db.engines["app"]` and `db.metadatas["app"]`.
+`db.engine` raises a `KeyError` and `db.Model.metadata` contains no tables. See `database.md` for details.
+
+```
+(test_python_web_apps) [waaron@scrapper-14:16:flask-usint]$ cli.py database --help
+Usage: cli.py database [OPTIONS] COMMAND [ARGS]...
+
+  Database CLI commands
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  create-tables           All database tables must exists before the...
+  fetch-approved-obsid    Fetch recently approved obsids.
+  fetch-revision-history  Fetch revision history for a given obsid.
+  pragma-check            Runs SQL pragma statements to check database...
+  sync-test-database      Clear the test database tables to sync with the...
+```
+
+- `create-tables`: Creates any missing tables in both binds, the Usint tables in the `app` database and the `sessions` table in the `sessions` database.
+- `pragma-check`: Checks database integrity, foreign keys, and `user_version`. Without `--uri`, it checks the configured `app` database. Use `--bind sessions` to check the server-side session database instead.
+- `sync-test-database`: Replaces the contents of the test database tables with the production database tables. Only the `app` bind tables (`db.metadatas["app"]`) are synced. The `sessions` database is never synced.
+    The rows are copied with explicit column names taken from the models, so columns are matched by name even if the two databases store them in a different order
+    (e.g. a column added with `ALTER TABLE ADD COLUMN` in one database is last, while `create-tables` uses the model order). Both databases must have every model column; otherwise the sync is rolled back.
+    The command does not create or alter tables. The test database must already exist with its tables, typically as a file copy of the production database.
+
+```
+(test_python_web_apps) [waaron@scrapper-14:16:flask-usint]$ cli.py database pragma-check --help
+Usage: cli.py database pragma-check [OPTIONS]
+
+  Runs SQL pragma statements to check database validity.
+  - integrity_check: checks for low-level database file corruption.
+  - foreign_key_check: checks for logic. missing parent keys, broken references.
+  - user_version: checks usint database version. Defined by admin.
+
+  Without --uri, checks this installation's configured database for the --bind key
+  ("app" Usint revision database by default, or "sessions" server-side session database).
+
+Options:
+  --uri TEXT             SQLite URI (or filepath) to database for check.
+                         Overrides --bind.
+  --bind [app|sessions]  Configured SQLAlchemy bind of this installation to
+                         check when --uri is not given.  [default: app]
+  --help                 Show this message and exit.
+
+#: Examples
+cli.py database pragma-check                          #: Configured app database
+cli.py database pragma-check --bind sessions          #: Configured sessions database
+cli.py database pragma-check --uri instance/usint.db  #: Any database file
+```
+
 ## Info Category
 Commands to show a given app installation's information.
 

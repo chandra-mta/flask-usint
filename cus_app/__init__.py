@@ -105,6 +105,15 @@ def create_app(
     app.config.from_object(config_object)
     #: Read this installation's specific instance folder for configuration overrides. Relative pathing from the instance_relative_config argument.
     app.config.from_pyfile('config.py', silent=True)
+    #: The Usint models are bound to the "app" bind key and server-side sessions to the "sessions" bind key.
+    #: A leftover SQLALCHEMY_DATABASE_URI override would be silently ignored by every model, sending queries to
+    #: the BaseConfig "app" bind (test_usint.db) instead. Fail loudly so the instance config gets updated.
+    if app.config.get("SQLALCHEMY_DATABASE_URI"):
+        raise RuntimeError(
+            "SQLALCHEMY_DATABASE_URI is set, but Usint models use SQLALCHEMY_BINDS ('app' and 'sessions'). "
+            "Remove SQLALCHEMY_DATABASE_URI from instance/config.py and override SQLALCHEMY_BINDS instead. "
+            "See the 'Instance config.py Example' section of installation.md."
+        )
     #: Set the app config logging mode if altered by the factory function
     if logging_mode is not None:
         app.config["LOGGING_MODE"] = logging_mode
@@ -187,6 +196,7 @@ def bind_flask_extensions(app):
 
     #: To use server-side sessions, we bind the database connection as our web_session data file.
     app.config['SESSION_SQLALCHEMY'] = db #: Must set after connection construction but before binding extensions to the app.
+    #: The connection construction configuration in the BaseConfig class separates session into a separate database file, which is bound to the SQLAlchemy instance for the web_session.
     db.init_app(app)
     web_session_instance.init_app(app)
     mail.init_app(app)
