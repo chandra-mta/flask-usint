@@ -9,6 +9,15 @@ import os
 from .extensions import login, db
 from .models import User
 
+def get_remote_username(req):
+    """
+    Return the Apache LDAP authenticated username for a request, or None if not found.
+    Request environment is the Apache Web Server Context with LDAP authentication.
+    OS environment is the server process environment (localhost testing user definition).
+    Does not query the database, so it is safe to call inside SQLAlchemy session events (see audit.py).
+    """
+    return req.environ.get("HTTP_REMOTE_USER") or req.headers.get("Remote-User") or os.environ.get("REMOTE_USER")
+
 def init_login():
     """
     Explicity register the authentication hooks with Flask-Login
@@ -29,9 +38,7 @@ def init_login():
         #: If already loaded via session, skip
         #if current_user.is_authenticated:
         #    return current_user
-        #: Request environment is the Apache Web Server Context with LDAp authentication
-        #: OS environment is the server process environment (localhost testing user definition)
-        username = req.environ.get("HTTP_REMOTE_USER") or req.headers.get("Remote-User") or os.environ.get("REMOTE_USER")
+        username = get_remote_username(req)
         
         if not username:
             raise Exception("Username is None in both request and server environment")
