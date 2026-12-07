@@ -187,6 +187,7 @@ def bind_flask_extensions(app):
 
     #: To use server-side sessions, we bind the database connection as our web_session data file.
     app.config['SESSION_SQLALCHEMY'] = db #: Must set after connection construction but before binding extensions to the app.
+    #: The connection construction configuration in the BaseConfig class separates session into a separate database file, which is bound to the SQLAlchemy instance for the web_session.
     db.init_app(app)
     web_session_instance.init_app(app)
     mail.init_app(app)
