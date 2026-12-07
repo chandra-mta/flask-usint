@@ -27,6 +27,9 @@ Starting at the root folder of the application, `/proj/web-cxc/wsgi-scripts/cus`
 - **access:** This contains a log of the HTTP requests made to the server. Here you can see what URL's are requested by which user and other HTTP request header information
 - **error:** This contains runtime errors for both the gunicorn server running the flask application, and runtime errors within the flask application.
 - **operation:** This is a log for normal operational messages, such as a revision being submitted, or a signoff being performed.
+- **sqlalchemy:** One log per database bind, `app.log` for the Usint revision database and `sessions.log` for the server-side session database, named by each bind's `logging_name` in `SQLALCHEMY_BINDS`.
+    The level of each is set by `SQLALCHEMY_LOG_LEVELS` in `baseconfig.py` (overridable in `instance/config.py`). The default `WARNING` only records engine warnings and errors.
+    Set a bind to `INFO` to log every SQL statement while debugging, then set it back, as this is high volume. Bound parameter values can be hidden (`hide_parameters` engine option).
 
 ## Structure
 
