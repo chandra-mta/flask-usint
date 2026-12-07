@@ -75,7 +75,8 @@ from baseconfig import _BASE_ENGINE_OPTIONS
 
 #: --- Databases
 #: Do NOT set SQLALCHEMY_DATABASE_URI. The application refuses to start if it is set.
-#: _BASE_ENGINE_OPTIONS holds the shared engine settings (connection pool, SQLite lock timeout), so only the url and logging_name differ per bind.
+#: _BASE_ENGINE_OPTIONS holds the shared engine settings (connection pool, SQLite lock timeout, hidden log parameters), so only the url and logging_name differ per bind.
+#: logging_name is required. It names each bind's SQLAlchemy logger and log file (instance/logs/<server>/sqlalchemy/<logging_name>.log).
 SQLALCHEMY_BINDS = {
     "app": _BASE_ENGINE_OPTIONS | {
         "url": "sqlite:///usint.db",        #: Production. Use "sqlite:///test_usint.db" for the test and localhost installations.
@@ -99,6 +100,9 @@ AUTH_DIR = "/data/mta4/CUS/authorization"   #: CXC web servers cannot read /home
 
 #: --- Logging
 LOGGING_MODE = "files"                      #: 'files' for gunicorn servers, 'console' for local development.
+#: SQL statement logging per bind key. Defaults to WARNING (no SQL statements) in baseconfig.py.
+#: Uncomment and set a bind to "INFO" to log every SQL statement while debugging, then revert.
+#SQLALCHEMY_LOG_LEVELS = {"app": "WARNING", "sessions": "WARNING"}
 ```
 
 After writing or updating `instance/config.py`, run the CLI `create-tables` command once so that all tables exist in both databases before the gunicorn workers start.
