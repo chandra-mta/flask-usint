@@ -19,8 +19,6 @@ See cus_app/configurations/memo.md for more details.
 import os
 from datetime import timedelta
 
-sqlalchemy_echo = bool(os.getenv('SQLALCHEMY_ECHO'))
-
 class BaseConfig(object):
     """
     Base Class for the configuration of the Usint application
@@ -46,18 +44,20 @@ class BaseConfig(object):
     SQLALCHEMY_DATABASE_URI = "sqlite:///test_usint.db"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {
-        'echo': sqlalchemy_echo,
+        'echo': False,
         "pool_pre_ping": True,
         "pool_recycle": 1800,
         "pool_size": 5,
         "max_overflow": 10,
-        "pool_timeout": 10
+        "pool_timeout": 10,
+        "connect_args": {
+            "timeout": 15}
         }
     #
     # --- Session Settings
     #
-    PERMANENT_SESSION_LIFETIME = timedelta(minutes=60)
-    SESSION_REFRESH_EACH_REQUEST = True
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
+    SESSION_REFRESH_EACH_REQUEST = False
     SESSION_TYPE = 'sqlalchemy' #: Must set SQLAlchemy instance for session once database connection is instantiated
     #
     # --- Directory Pathing
