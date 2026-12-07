@@ -33,7 +33,6 @@ ssh cus@r2d2-v
     The following files and configurations settings are necessary for each installation of the application, though it's likely you will use the already existing instance for each installation.
     - `config.py` (Configuration values which override the baseconfig.py file. This is good for changing the default dev behavior to official testing or production behavior. See [Instance config.py Example](#instance-configpy-example) below.)
         - SQLALCHEMY_BINDS (Do **not** set SQLALCHEMY_DATABASE_URI. The application refuses to start if it is set.)
-        - HTTP_ADDRESS
         - MAIL_SUPPRESS_SEND
         - TEST_DATABASE
         - SECRET_KEY
@@ -97,7 +96,6 @@ MAIL_SUPPRESS_SEND = False                  #: True for localhost to avoid sendi
 
 #: --- Server pathing
 AUTH_DIR = "/data/mta4/CUS/authorization"   #: CXC web servers cannot read /home. Omit on localhost to keep the baseconfig.py default.
-HTTP_ADDRESS = "<installation specific address>"
 
 #: --- Logging
 LOGGING_MODE = "files"                      #: 'files' for gunicorn servers, 'console' for local development.
