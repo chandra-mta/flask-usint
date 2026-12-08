@@ -97,6 +97,7 @@ Commands:
 ```
 
 - `create-tables`: Creates any missing tables in both binds, the Usint tables in the `app` database and the `sessions` table in the `sessions` database.
+- `cleanup-sessions`: Deletes expired server-side web sessions from the `sessions` database. Flask-Session only deletes an expired session when the same browser returns, so this runs as a daily cronjob (see `cronjobs.md`).
 - `pragma-check`: Checks database integrity, foreign keys, and `user_version`. Without `--uri`, it checks the configured `app` database. Use `--bind sessions` to check the server-side session database instead.
 - `sync-test-database`: Replaces the contents of the test database tables with the production database tables. Only the `app` bind tables (`db.metadatas["app"]`) are synced. The `sessions` database is never synced.
     The rows are copied with explicit column names taken from the models, so columns are matched by name even if the two databases store them in a different order
