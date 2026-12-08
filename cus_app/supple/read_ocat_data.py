@@ -165,12 +165,12 @@ def read_ocat_data(obsid):
     #
     try:
         with open(os.path.join(current_app.config["OBS_SS"], 'mp_long_term')) as f:
-            line = f.readline()
-            atemp = line.strip().split(":")
-            if str(obsid) == atemp[0]:
-                roll = sorted([float(atemp[1]), float(atemp[2])])
-                p_dict['planned_roll'] = f"{roll[0]}-{roll[1]}"
-                return
+            for line in f.readlines():
+                atemp = line.strip().split(":")
+                if str(obsid) == atemp[0]:
+                    roll = sorted([float(atemp[1]), float(atemp[2])])
+                    p_dict['planned_roll'] = f"{roll[0]}-{roll[1]}"
+                    break
     except (ValueError, IndexError):
         pass
     
