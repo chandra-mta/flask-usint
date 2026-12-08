@@ -25,7 +25,7 @@ stat_dir =  os.path.join(os.path.dirname(os.path.abspath(__file__)),'..', 'stati
 with open(os.path.join(stat_dir, 'color.json')) as f:
     _COLORS = json.load(f)
 
-_36_HOURS_AGO = (datetime.now() - timedelta(days=1.5)).timestamp()
+_CLOSED_RETENTION = timedelta(days=1.5) #: How long closed revisions remain listed on the status page
 
 @bp.route('/',      methods=['GET', 'POST'])
 @bp.route('/index', methods=['GET', 'POST'])
@@ -58,7 +58,8 @@ def index():
             flash("Unknown username. Please verify spelling.")
 
     web_session['status_page_order_kwarg'] = status_page_order_kwarg
-    result = dbi.pull_status(**status_page_order_kwarg)
+    #: Always include open signoffs so that outstanding revisions older than the limit are not hidden
+    result = dbi.pull_status(include_open=True, **status_page_order_kwarg)
 
     open_revision_signoff = []
     open_forms =[]
@@ -67,6 +68,8 @@ def index():
     multi_revision_info = {}
 
     count = 0
+    #: Compute the cutoff per request; at module level it would be frozen at server start time
+    closed_cutoff = (datetime.now() - _CLOSED_RETENTION).timestamp()
 
     for rev, sign in result:
         if rev.obsid not in multi_revision_info.keys():
@@ -87,7 +90,7 @@ def index():
         else:
             #: Limit the retention of closed revisions to the last 1.5 days
             multi_revision_info[rev.obsid]['closed'].append(rev.revision_number)
-            if sign.usint_time >= _36_HOURS_AGO:
+            if sign.usint_time >= closed_cutoff:
                 closed_revision_signoff.append((rev,sign))
     return render_template("orupdate/index.html",
                            order_form = order_form,
