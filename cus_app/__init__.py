@@ -16,6 +16,7 @@ from setup_logging import application_logging_setup
 #: Flask Extensions expand functionality for the application
 from .extensions import db, login, web_session_instance, bootstrap, mail
 from .auth import init_login
+from .supple.audit import init_audit
 
 from .supple.helper_functions import rank_ordr, approx_equals, get_more, IterateRecords, coerce_from_json
 
@@ -133,6 +134,9 @@ def create_app(
 
     #: Register the login handler functions.
     init_login()
+
+    #: Register the database audit log session events and error context. See cus_app/supple/audit.py
+    init_audit(app)
 
     #: Register all subpages stored in the Flask Blueprints as URL routes
     register_blueprints(app)

@@ -45,6 +45,7 @@ ssh cus@r2d2-v
         - `logs/<web_server_machine>/error`
         - `logs/<web_server_machine>/operation`
         - `logs/<web_server_machine>/sqlalchemy`
+        - `logs/<web_server_machine>/audit` (Written by both the gunicorn workers and the `cus` user CLI commands and cron jobs.)
     - Symlinks to the Usint databases. The following is a workable example
         - test_usint.db -> /data/mta4/CUS/Data_v2.1/test_usint.db
         - usint.db -> /data/mta4/CUS/Data_v2.1/usint.db
@@ -75,7 +76,7 @@ from baseconfig import _BASE_ENGINE_OPTIONS
 
 #: --- Databases
 #: Do NOT set SQLALCHEMY_DATABASE_URI. The application refuses to start if it is set.
-#: _BASE_ENGINE_OPTIONS holds the shared engine settings (connection pool, SQLite lock timeout, hidden log parameters), so only the url and logging_name differ per bind.
+#: _BASE_ENGINE_OPTIONS holds the shared engine settings (connection pool, SQLite lock timeout, SQL parameter logging), so only the url and logging_name differ per bind.
 #: logging_name is required. It names each bind's SQLAlchemy logger and log file (instance/logs/<server>/sqlalchemy/<logging_name>.log).
 SQLALCHEMY_BINDS = {
     "app": _BASE_ENGINE_OPTIONS | {
