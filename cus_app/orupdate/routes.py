@@ -58,7 +58,8 @@ def index():
             flash("Unknown username. Please verify spelling.")
 
     web_session['status_page_order_kwarg'] = status_page_order_kwarg
-    result = dbi.pull_status(**status_page_order_kwarg)
+    #: Always include open signoffs so that outstanding revisions older than the limit are not hidden
+    result = dbi.pull_status(include_open=True, **status_page_order_kwarg)
 
     open_revision_signoff = []
     open_forms =[]
