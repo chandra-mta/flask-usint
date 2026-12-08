@@ -27,7 +27,7 @@ from .. import emailing as mail
 from ..models import User, Revision, Signoff, Parameter, Request, Original, Schedule
 from flask import flash
 from flask_login import current_user
-from .helper_functions import coerce_to_json, DATETIME_FORMATS, is_open, get_next_weekday, coerce
+from .helper_functions import coerce_to_json, DATETIME_FORMATS, is_open, get_next_weekday, coerce, _SIGNOFF_COLUMNS
 from .read_ocat_data import read_basic_ocat_data
 from calendar import MONDAY, SUNDAY
 
@@ -267,23 +267,34 @@ def pull_revision(order_by = {'id': 'asc'}, **kwargs):
     query = query.order_by(text(ordering))
     return db.session.execute(query).scalars().all()
 
-def pull_status(limit = 200, **kwargs):
+def pull_status(limit = 200, include_open = False, **kwargs):
     """
     Pull Revisions and Signoffs in specific ordering.
 
-    :param limit: _description_, defaults to 200
+    :param limit: Number of most recent revisions to pull, defaults to 200
     :type limit: int, optional
+    :param include_open: For the ordering queries (default, order_user, order_obsid), also pull every
+        revision whose signoff still has a Pending column, regardless of the limit. Defaults to False.
+    :type include_open: bool, optional
     :return: Recent (Revision, Signoff) in descending order.
     """
     if 'order_user' in kwargs.keys():
         #: Order by listing the target user id first, then the rest in descending order
         order_user = int(kwargs['order_user'])
-        query = select(Revision, Signoff).join(Revision.signoff).order_by(case((Revision.user_id == order_user, 0),else_=1)).order_by(desc(Revision.id)).limit(limit)
+        ordering = (case((Revision.user_id == order_user, 0), else_=1), desc(Revision.id))
+        if include_open:
+            recent_ids = select(Revision.id).order_by(*ordering).limit(limit)
+            query = select(Revision, Signoff).join(Revision.signoff).where(or_(Revision.id.in_(recent_ids), _open_signoff_clause())).order_by(*ordering)
+        else:
+            query = select(Revision, Signoff).join(Revision.signoff).order_by(*ordering).limit(limit)
 
     elif kwargs.get('order_obsid'):
         #: Special case in which we must first subquery the most recent LIMIT number of revisions, then sort by obsid
-        subquery = select(Revision.id).order_by(desc(Revision.id)).limit(limit).subquery()
-        query = select(Revision, Signoff).join(Revision.signoff).select_from(Revision, subquery).where(Revision.id == subquery.c.id).order_by(Revision.obsid).order_by(desc(Revision.revision_number))
+        recent_ids = select(Revision.id).order_by(desc(Revision.id)).limit(limit)
+        window = Revision.id.in_(recent_ids)
+        if include_open:
+            window = or_(window, _open_signoff_clause())
+        query = select(Revision, Signoff).join(Revision.signoff).where(window).order_by(Revision.obsid).order_by(desc(Revision.revision_number))
     elif 'user' in kwargs.keys():
         #Pull only the signoffs and revisions involving this user
         user_id = int(kwargs.get('user'))
@@ -297,8 +308,18 @@ def pull_status(limit = 200, **kwargs):
         query = select(Revision, Signoff).join(Revision.signoff).filter(user_wheres).order_by(desc(Revision.id)).limit(limit)
     else:
         #: Default descending order
-        query = select(Revision, Signoff).join(Revision.signoff).order_by(desc(Revision.id)).limit(limit)
+        if include_open:
+            recent_ids = select(Revision.id).order_by(desc(Revision.id)).limit(limit)
+            query = select(Revision, Signoff).join(Revision.signoff).where(or_(Revision.id.in_(recent_ids), _open_signoff_clause())).order_by(desc(Revision.id))
+        else:
+            query = select(Revision, Signoff).join(Revision.signoff).order_by(desc(Revision.id)).limit(limit)
     return db.session.execute(query).all()
+
+def _open_signoff_clause():
+    """
+    SQL clause matching signoffs which still need a signature. Mirrors helper_functions.is_open().
+    """
+    return or_(*[getattr(Signoff, f"{col}_status") == 'Pending' for col in _SIGNOFF_COLUMNS])
 
 def find_next_rev_no(obsid):
     """
