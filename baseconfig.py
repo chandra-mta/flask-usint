@@ -91,6 +91,9 @@ class BaseConfig(object):
     SESSION_REFRESH_EACH_REQUEST = False
     SESSION_TYPE = 'sqlalchemy' #: Must set SQLAlchemy instance for session once database connection is instantiated
     SESSION_SQLALCHEMY_BIND_KEY = "sessions"
+    #: Expired sessions are deleted by the daily `cli.py database cleanup-sessions` cronjob (see cronjobs.md),
+    #: rather than by Flask-Session at the start of a random 1 in N web requests, to keep database writes out of web requests.
+    SESSION_CLEANUP_N_REQUESTS = None
     #
     # --- Directory Pathing
     #
