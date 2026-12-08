@@ -17,7 +17,7 @@ from .forms import RemoveRow
 from ..supple.helper_functions import _SIGNOFF_COLUMNS
 from ..supple import database_interface as dbi
 
-_36_HOURS_AGO = (datetime.now() - timedelta(days=1.5)).timestamp()
+_REVERSIBLE_WINDOW = timedelta(days=1.5) #: How long a user may reverse their own signoff or revision
 
 @bp.route('/',      methods=['GET', 'POST'])
 @bp.route('/index', methods=['GET', 'POST'])
@@ -78,13 +78,15 @@ def find_reversible_column(rev, sign):
     If so, record it as reversible based on column in signoff and string marking revision
     """
     reversible = []
+    #: Compute the cutoff per call; at module level it would be frozen at server start time
+    cutoff = (datetime.now() - _REVERSIBLE_WINDOW).timestamp()
     for sign_col in _SIGNOFF_COLUMNS:
         #: Any present signoff can be undone at any time provided it's by the original user
         if getattr(sign, f"{sign_col}_signoff_id") == current_user.id:
-            if getattr(sign, f"{sign_col}_time") >= _36_HOURS_AGO:
+            if getattr(sign, f"{sign_col}_time") >= cutoff:
                 reversible.append(sign_col)
     if rev.user_id == current_user.id:
-        if rev.time >= _36_HOURS_AGO:
+        if rev.time >= cutoff:
             #: A revision can only be removed if there are no signed statuses remaining
             revision_reverse = True
             for sign_col in _SIGNOFF_COLUMNS:
