@@ -9,12 +9,13 @@ Database CLI commands
 """
 
 import click
-from sqlalchemy import create_engine, text, select
+from sqlalchemy import create_engine, text, select, delete, or_
+from flask import current_app
 import os
 from urllib.parse import urlparse
 from .core import db, with_app_context, models, supple
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 #: SQLAlchemy bind keys, matching SQLALCHEMY_BINDS in baseconfig.py and each installation's instance/config.py
 _APP_BIND = "app"
@@ -73,6 +74,30 @@ def create_tables():
     Tables are created in every bind: the Usint tables in the "app" database and the server-side session table in the "sessions" database.
     """
     db.create_all()
+
+@click.command("cleanup-sessions")
+@with_app_context
+def cleanup_sessions():
+    """
+    \b
+    Delete expired server-side web sessions from the "sessions" bind database (sessions.db).
+    Flask-Session has no automatic expiry for SQL storage. An expired session is only deleted when the same
+    browser returns with its cookie, so abandoned sessions otherwise remain forever.
+    Run by a daily cronjob (see cronjobs.md) instead of SESSION_CLEANUP_N_REQUESTS, which would add a DELETE and commit to random web requests.
+    """
+    #: Flask-Session's model for the server-side session table, bound to SESSION_SQLALCHEMY_BIND_KEY.
+    session_model = current_app.session_interface.sql_session_model
+
+    #: Flask-Session stores expiry as a naive UTC datetime (datetime.utcnow() + PERMANENT_SESSION_LIFETIME).
+    #: A NULL expiry is also treated as expired by Flask-Session when the session is read.
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    result = db.session.execute(
+        delete(session_model).where(or_(session_model.expiry <= now_utc, session_model.expiry.is_(None)))
+    )
+    db.session.commit()
+
+    remaining = db.session.execute(select(db.func.count()).select_from(session_model)).scalar()
+    click.secho(f"Deleted {result.rowcount} expired server-side sessions. {remaining} active sessions remain.", fg="green")
 
 def _runpragcheck(engine):
     """Run pragma check."""
