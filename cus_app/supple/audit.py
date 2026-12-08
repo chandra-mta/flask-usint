@@ -36,6 +36,9 @@ A change from a flush that failed (e.g. a constraint violation) is marked "faile
 Only primary keys, changed column names, and bulk statement WHERE clause parameters are recorded, not column values.
 Use the primary keys to fetch the current values from the database. Deleted rows can no longer be fetched.
 
+:NOTE: With AUDIT_NORM_ORIGINALS_REQUESTED_ONLY (default True), a "norm" revision only records the Original INSERTs for the
+    parameters it requests a change to. Its other Original INSERTs are summarized in one change, see _refine_changes().
+
 :NOTE: Child rows removed by the database itself through ON DELETE CASCADE (e.g. deleting a Revision removes its Signoff, Requests,
     and Originals with passive_deletes=True) are not seen by the ORM, so only the parent DELETE is recorded.
 
@@ -71,6 +74,14 @@ _FLUSHING_KEY = "usint_audit_flushing"
 #: Keys in flask.g for the current request (or CLI app context).
 _G_UNITS = "usint_audit_units"
 _G_REQUEST_ID = "usint_audit_request_id"
+#: Key in a change for the column values _refine_changes() needs. Never written to the log.
+_REFINE_KEY = "_refine"
+#: Columns recorded under _REFINE_KEY for INSERTs into these tables.
+_REFINE_COLUMNS = {
+    "revisions": ("kind",),
+    "requests": ("revision_id", "parameter_id"),
+    "originals": ("revision_id", "parameter_id"),
+}
 
 
 def init_audit(app):
@@ -129,12 +140,16 @@ def _primary_key(state):
 
 def _describe_state(state, op):
     mapper = state.mapper
+    table = mapper.persist_selectable.name
     change = {
         "op": op,
         "model": mapper.class_.__name__,
-        "table": mapper.persist_selectable.name,
+        "table": table,
         "pk": _primary_key(state),
     }
+    if op == "INSERT" and table in _REFINE_COLUMNS:
+        #: Columns used by _refine_changes(), read without emitting SQL. Removed before the unit is written.
+        change[_REFINE_KEY] = {key: state.dict.get(key) for key in _REFINE_COLUMNS[table]}
     if op == "UPDATE":
         #: Attribute history does not emit SQL, and still holds the pre-flush changes inside after_flush.
         change["columns"] = sorted(
@@ -155,6 +170,58 @@ def _describe_session_changes(session, bind_keys):
                 continue
             changes.append(_describe_state(state, op))
     return changes
+
+def _refine_changes(changes):
+    """
+    Reduce a unit of work's changes to those worth recording, and remove the internal _REFINE_KEY columns.
+
+    AUDIT_NORM_ORIGINALS_REQUESTED_ONLY (default True): A "norm" revision records the original value of every non-null
+    parameter in the originals table, most of which the revision does not change. For a "norm" Revision inserted in this unit,
+    only keep the Original INSERTs whose parameter_id matches a Request INSERT of the same revision. The rest are replaced by
+    one summary change per revision, e.g.
+        {"op": "INSERT", "model": "Original", "table": "originals", "revision_id": 10262, "omitted_unrequested": 57}
+    The omitted originals can still be fetched by their revision_id.
+    Changes from a failed flush are never omitted.
+    """
+    refine = has_app_context() and current_app.config.get("AUDIT_NORM_ORIGINALS_REQUESTED_ONLY", True)
+    norm_revisions = set()
+    requested = set()
+    if refine:
+        for change in changes:
+            cols = change.get(_REFINE_KEY)
+            if cols is None or change.get("failed_flush"):
+                continue
+            if change["table"] == "revisions" and cols.get("kind") == "norm":
+                norm_revisions.add(change["pk"].get("id"))
+            elif change["table"] == "requests":
+                requested.add((cols.get("revision_id"), cols.get("parameter_id")))
+        norm_revisions.discard(None)
+
+    refined = []
+    omitted = {}
+    for change in changes:
+        cols = change.get(_REFINE_KEY)
+        if (
+            cols is not None
+            and change["table"] == "originals"
+            and not change.get("failed_flush")
+            and cols.get("revision_id") in norm_revisions
+            and (cols.get("revision_id"), cols.get("parameter_id")) not in requested
+        ):
+            if cols["revision_id"] not in omitted:
+                #: Summary placed where the revision's first omitted original was.
+                omitted[cols["revision_id"]] = {
+                    "op": "INSERT",
+                    "model": change["model"],
+                    "table": "originals",
+                    "revision_id": cols["revision_id"],
+                    "omitted_unrequested": 0,
+                }
+                refined.append(omitted[cols["revision_id"]])
+            omitted[cols["revision_id"]]["omitted_unrequested"] += 1
+            continue
+        refined.append({key: value for key, value in change.items() if key != _REFINE_KEY})
+    return refined
 
 def _source():
     """Describe what is performing the database work: a web request, or the CLI / other app context."""
@@ -255,7 +322,7 @@ def _after_rollback(session):
 def _end_unit(session, status):
     """Write the transaction's changes as one unit of work, and keep it in flask.g for error context."""
     try:
-        changes = session.info.pop(_PENDING_KEY, []) + _failed_flush_changes(session, pop=True)
+        changes = _refine_changes(session.info.pop(_PENDING_KEY, []) + _failed_flush_changes(session, pop=True))
         if not changes:
             return
         unit = {
@@ -287,8 +354,9 @@ def error_context():
     context = {"source": _source(), "units": g.get(_G_UNITS, [])}
     if db.session.registry.has():
         session = db.session()
-        context["uncommitted"] = list(session.info.get(_PENDING_KEY, [])) + _failed_flush_changes(session)
-        context["unflushed"] = _describe_session_changes(session, _audited_bind_keys())
+        #: Refined separately: unflushed originals are only omitted if their norm revision and requests are also unflushed.
+        context["uncommitted"] = _refine_changes(list(session.info.get(_PENDING_KEY, [])) + _failed_flush_changes(session))
+        context["unflushed"] = _refine_changes(_describe_session_changes(session, _audited_bind_keys()))
     return context
 
 class AuditContextFilter(logging.Filter):

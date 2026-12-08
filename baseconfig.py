@@ -82,6 +82,9 @@ class BaseConfig(object):
     #: See cus_app/supple/audit.py.
     AUDIT_LOG_ENABLED = True
     AUDIT_BIND_KEYS = ("app",) #: The "sessions" bind is not audited, as it only holds temporary web session data.
+    #: For a "norm" revision, only record the originals INSERTs whose parameter matches one of the revision's requests.
+    #: The other originals of the revision are summarized as a count ("omitted_unrequested"). Set False to record every originals INSERT.
+    AUDIT_NORM_ORIGINALS_REQUESTED_ONLY = True
     AUDIT_LOG_MAX_BYTES = 5 * 1024 * 1024 #: 5 MB per file
     AUDIT_LOG_BACKUP_COUNT = 10 #: Rotated files kept (audit.jsonl.1 ... audit.jsonl.10)
     #
