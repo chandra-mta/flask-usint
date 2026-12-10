@@ -56,6 +56,7 @@ class User(db.Model, UserMixin):
     :groups: colon separated string listing group membership
     :full_name: First and last name
     """
+    __bind_key__ = "app"
     __tablename__ = "users"
     __table_args__ = {'extend_existing': True}
     
@@ -108,6 +109,7 @@ class Revision(db.Model):
     :user_id: Foreign Key to matching User submitting the revision to
     
     """
+    __bind_key__ = "app"
     __tablename__ = "revisions"
     __table_args__ = {'extend_existing': True}
     
@@ -165,6 +167,7 @@ class Signoff(db.Model):
     :usint_signoff_id: Integer matching the user who performed the usint signoff. Can be Null if signoff not necessary.
     :usint_time: Epoch timestamp of when the usint signoff was made. Can be Null if signoff not necessary.
     """
+    __bind_key__ = "app"
     __tablename__ = "signoffs"
     __table_args__ = {'extend_existing': True}
     
@@ -215,6 +218,7 @@ class Parameter(db.Model):
     :data_type: String description of the parameter datatype
     :description: Paragraph detailing information about the parameter.
     """
+    __bind_key__ = "app"
     __tablename__ = 'parameters'
     __table_args__ = {'extend_existing': True}
     
@@ -243,6 +247,7 @@ class Request(db.Model):
     :parameter_id: Foreign Key to matching Parameter table entry Primary Key
     :value: JSON formatted string of the requested value change. Can be NULL, which means it's requested to be nullified.
     """
+    __bind_key__ = "app"
     __tablename__ = 'requests'
     __table_args__ = {'extend_existing': True}
     
@@ -271,6 +276,7 @@ class Original(db.Model):
     :parameter_id: Foreign Key to matching Parameter table entry Primary Key
     :value: JSON formatted string of original values. If an observation parameter is not listed for an obsid.rev, assume it's NULL.
     """
+    __bind_key__ = "app"
     __tablename__ = 'originals'
     __table_args__ = {'extend_existing': True}
     
@@ -309,6 +315,7 @@ class Schedule(db.Model):
     :stop: Datetime of the end of POC duty (end of provided date)
     :assigner_id: User ID of the user who assigned this time period's POC duty
     """
+    __bind_key__ = "app"
     __tablename__ = 'schedules'
     __table_args__ = {'extend_existing': True}
     

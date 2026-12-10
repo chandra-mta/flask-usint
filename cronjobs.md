@@ -27,6 +27,10 @@ OBS_SS_ROOT=/data/mta4/obs_ss
 #: Sync the test usint database with the live usint database.
 30 3 * * * cd ${USINT_APPLICATION_ROOT}; ${ENV_CUS}/bin/python cli.py database sync-test-database -f >> ${HOME}/Logs/sync_test_usint_database.cron 2>&1
 
+#: Delete expired server-side web sessions from sessions.db. Flask-Session has no automatic expiry for SQL storage.
+#: While functional on any installation with individualized sessions.db, only the production version is automated with a cronjob.
+45 3 * * * cd ${USINT_APPLICATION_ROOT}; ${ENV_CUS}/bin/python cli.py database cleanup-sessions >> ${HOME}/Logs/cleanup_usint_sessions.cron 2>&1
+
 #: Send out Signoff Reminder emails
 0 4 * * 0-6 cd ${USINT_APPLICATION_ROOT}; ${ENV_CUS}/bin/python cli.py signoffs send-reminder-emails >> ${HOME}/Logs/signoff_request.cron 2>&1
 

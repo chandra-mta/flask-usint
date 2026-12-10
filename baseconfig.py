@@ -16,10 +16,23 @@ See cus_app/configurations/memo.md for more details.
 
 """
 
-import os
 from datetime import timedelta
 
-sqlalchemy_echo = bool(os.getenv('SQLALCHEMY_ECHO'))
+
+_BASE_ENGINE_OPTIONS = {
+    #: SQL statement logging is controlled by SQLALCHEMY_LOG_LEVELS and setup_logging.py, not echo. Keep echo False so SQLAlchemy does not add its own stdout handler.
+    'echo': False,
+    #: Hides bound parameter values with a placeholder in SQL logs and exception messages.
+    #: Parameter values include revision data and the serialized Flask-Session data blob.
+    "hide_parameters": False,
+    "pool_pre_ping": True,
+    "pool_recycle": 1800,
+    "pool_size": 5,
+    "max_overflow": 10,
+    "pool_timeout": 10,
+    "connect_args": {
+        "timeout": 15}
+    }
 
 class BaseConfig(object):
     """
@@ -43,22 +56,47 @@ class BaseConfig(object):
     # --- SQLAlchemy
     #
     #: With relative database URI's Flask_SQLAlchemy will automatically path the database URI to the instance folder.
-    SQLALCHEMY_DATABASE_URI = "sqlite:///test_usint.db"
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {
-        'echo': sqlalchemy_echo,
-        "pool_pre_ping": True,
-        "pool_recycle": 1800,
-        "pool_size": 5,
-        "max_overflow": 10,
-        "pool_timeout": 10
+    #: In order to store the server side sessions in a separate database, we define two binds: "app" for the Usint models
+    #: and "sessions" for the Flask-Session server-side session table. There is intentionally no SQLALCHEMY_DATABASE_URI.
+    #: Each installation overrides SQLALCHEMY_BINDS in its instance/config.py. See the 'Instance config.py Example' section of installation.md.
+    SQLALCHEMY_BINDS = {
+            "app": _BASE_ENGINE_OPTIONS | {"url": "sqlite:///test_usint.db", "logging_name": "app"},
+            "sessions": _BASE_ENGINE_OPTIONS | {"url": "sqlite:///sessions.db", "logging_name": "sessions"}
         }
+    #: Log level of each bind's SQLAlchemy engine logger (sqlalchemy.engine.Engine.<logging_name>), keyed by bind key. See setup_logging.py.
+    #: Files mode writes to instance/logs/<server>/sqlalchemy/<logging_name>.log, console mode writes to stdout.
+    #: - "WARNING": Default. Only engine warnings and errors. SQL statements are not logged.
+    #: - "INFO": Every SQL statement and transaction BEGIN/COMMIT/ROLLBACK, with parameter values unless hide_parameters is True. For debugging only, as this is high volume.
+    #: - "DEBUG": INFO plus every result row. Avoid outside of local development.
+    SQLALCHEMY_LOG_LEVELS = {
+        "app": "WARNING",
+        "sessions": "WARNING"
+    }
+    SQLALCHEMY_TRACK_MODIFICATIONS = False #: Transactions are still recorded through separate logging instantiation. This jsut prevents it from emitting Blinker signals.
+    #
+    # --- Database Audit Log
+    #
+    #: JSON Lines log of every unit of database work on the audited binds (instance/logs/<server>/audit/audit.jsonl).
+    #: Records the request (user, endpoint), and the primary keys and changed column names of each change. Column values are not recorded.
+    #: Also appended to the error.log and error emails, to show the database work the user was performing when an error occurred.
+    #: See cus_app/supple/audit.py.
+    AUDIT_LOG_ENABLED = True
+    AUDIT_BIND_KEYS = ("app",) #: The "sessions" bind is not audited, as it only holds temporary web session data.
+    #: For a "norm" revision, only record the originals INSERTs whose parameter matches one of the revision's requests.
+    #: The other originals of the revision are summarized as a count ("omitted_unrequested"). Set False to record every originals INSERT.
+    AUDIT_NORM_ORIGINALS_REQUESTED_ONLY = True
+    AUDIT_LOG_MAX_BYTES = 5 * 1024 * 1024 #: 5 MB per file
+    AUDIT_LOG_BACKUP_COUNT = 10 #: Rotated files kept (audit.jsonl.1 ... audit.jsonl.10)
     #
     # --- Session Settings
     #
-    PERMANENT_SESSION_LIFETIME = timedelta(minutes=60)
-    SESSION_REFRESH_EACH_REQUEST = True
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
+    SESSION_REFRESH_EACH_REQUEST = False
     SESSION_TYPE = 'sqlalchemy' #: Must set SQLAlchemy instance for session once database connection is instantiated
+    SESSION_SQLALCHEMY_BIND_KEY = "sessions"
+    #: Expired sessions are deleted by the daily `cli.py database cleanup-sessions` cronjob (see cronjobs.md),
+    #: rather than by Flask-Session at the start of a random 1 in N web requests, to keep database writes out of web requests.
+    SESSION_CLEANUP_N_REQUESTS = None
     #
     # --- Directory Pathing
     #

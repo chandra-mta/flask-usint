@@ -29,6 +29,19 @@ This module handles the setup of three distinct python loggers for each distinct
 
 - operation.log: This logger named `operations` is instantiated or fetched during the flask application creation. This logger exists specifically for logging normal operations
     of the Flask Usint application. For example, anytime a revision is submitted, this logger is access and written to log the obsid, revision number, and submitting user.
+
+- sqlalchemy/<logging_name>.log: One logger per SQLAlchemy bind in SQLALCHEMY_BINDS, named `sqlalchemy.engine.Engine.<logging_name>` by SQLAlchemy
+    (e.g. `sqlalchemy.engine.Engine.app` for the Usint database and `sqlalchemy.engine.Engine.sessions` for the server-side session database).
+    The level of each is set by the SQLALCHEMY_LOG_LEVELS configuration, keyed by bind key, and defaults to WARNING so SQL statements are not logged.
+    Engines created without a logging_name (e.g. the CLI's direct create_engine() connections) use the unconfigured `sqlalchemy.engine.Engine` logger.
+    https://docs.sqlalchemy.org/en/20/core/engines.html#configuring-logging
+
+- audit/audit.jsonl: This logger named `usint.audit` records each unit of database work on the Usint database as one JSON object per line (JSON Lines).
+    The records are produced by the session event listeners in cus_app/supple/audit.py. It always writes to a file in both logging modes,
+    since CLI commands (e.g. cron jobs) also change the database. Rotation size is set by AUDIT_LOG_MAX_BYTES and AUDIT_LOG_BACKUP_COUNT.
+
+    Error records of the application logger carry the request's audit context (see AuditContextFilter in cus_app/supple/audit.py),
+    which the error.log and SMTP email formatter (_ErrorFormatter) append to the error message.
 """
 
 import os
@@ -39,24 +52,52 @@ import logging
 from logging.handlers import RotatingFileHandler, SMTPHandler
 from datetime import datetime
 import platform
+from flask.logging import default_handler
+
+def _grabnow():
+    """Function to return now. Called to log timestamp upon function call, not when the logger is instantiated."""
+    return datetime.now()
 
 _formatter = logging.Formatter(
         "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s"
     )
 
-def build_rotating_handler(path, level):
+class _ErrorFormatter(logging.Formatter):
+    """
+    Standard log format, followed by the database audit context of the request when the record carries one.
+    The audit_context attribute is attached to application error records by AuditContextFilter in cus_app/supple/audit.py.
+    """
+    def format(self, record):
+        text = super().format(record)
+        audit_context = getattr(record, "audit_context", None)
+        if audit_context:
+            text += "\nDatabase work in this request (audit context):\n" + audit_context
+        return text
+
+_error_formatter = _ErrorFormatter(_formatter._fmt)
+
+#: Audit log records are already JSON objects. Write the message alone so every line of the file is valid JSON.
+_json_lines_formatter = logging.Formatter("%(message)s")
+
+def build_rotating_handler(path, level, max_bytes=100 * 1024, backup_count=4, formatter=_formatter):
     handler = RotatingFileHandler(
         path,
-        maxBytes=100 * 1024, # 100KB
-        backupCount=4
+        maxBytes=max_bytes, #: Default 100KB
+        backupCount=backup_count
     )
 
-    handler.setFormatter(_formatter)
+    handler.setFormatter(formatter)
     handler.setLevel(level)
 
     return handler
 
-def build_smtp_handler(level):
+def _build_stdout_handler(logging_name=None):
+    """Build a stdout handler with no level, so the logger level alone controls what is written. logging_name is unused."""
+    handler = logging.StreamHandler(stream=sys.stdout)
+    handler.setFormatter(_formatter)
+    return handler
+
+def build_smtp_handler(level, server):
     """
     This mail handler emails all code errors passed the the gunicorn.error logger,
     which includes both server process errors and the running application code errors.
@@ -70,15 +111,49 @@ def build_smtp_handler(level):
         mailhost=("localhost", 25),
         fromaddr="UsintErrorHandler",
         toaddrs=[os.getenv("USINT_ADMIN")],
-        subject=f"Usint Error-[{datetime.now().strftime('%c')}]",
+        subject=f"Usint Error-[{server}]",
         credentials=None,
         secure=None
     )
 
-    handler.setFormatter(_formatter)
+    handler.setFormatter(_error_formatter)
     handler.setLevel(level)
 
     return handler
+
+def sqlalchemy_bind_logging_setup(app, build_handler):
+    """
+    Configure a separate logger for each SQLAlchemy bind in SQLALCHEMY_BINDS.
+
+    SQLAlchemy names an engine's logger `sqlalchemy.engine.Engine.<logging_name>`, using the logging_name engine option of the bind.
+    The level of each logger is read from SQLALCHEMY_LOG_LEVELS (keyed by bind key, default WARNING) and is always reapplied,
+    while a handler is only added the first time the logger is configured in this process.
+    The handler level is left unset so that the logger level alone controls what is written.
+
+    :param build_handler: Function taking the bind's logging_name and returning a new logging handler.
+    :return: Dictionary of the configured loggers, keyed by bind key.
+    """
+    levels = app.config.get("SQLALCHEMY_LOG_LEVELS", {})
+    bind_loggers = {}
+
+    for bind_key, options in app.config.get("SQLALCHEMY_BINDS", {}).items():
+        logging_name = options.get("logging_name") if isinstance(options, dict) else None
+        if not logging_name:
+            #: Without a logging_name, the engine logs to the shared sqlalchemy.engine.Engine logger and cannot be separated by bind.
+            raise ValueError(f"SQLALCHEMY_BINDS['{bind_key}'] must set a 'logging_name' engine option for its SQLAlchemy logger.")
+
+        bind_logger = logging.getLogger(f"sqlalchemy.engine.Engine.{logging_name}")
+        bind_logger.setLevel(levels.get(bind_key, "WARNING"))
+
+        if not bind_logger.handlers:
+            bind_handler = build_handler(logging_name)
+            bind_handler.set_name(f"sqlalchemy_engine_{logging_name}")
+            bind_logger.addHandler(bind_handler)
+            bind_logger.propagate = False
+
+        bind_loggers[bind_key] = bind_logger
+
+    return bind_loggers
 
 def server_logging_setup(app_root):
     """
@@ -111,13 +186,14 @@ def server_logging_setup(app_root):
     gunicorn_error.handlers.clear()
     error_handler = build_rotating_handler(
             os.path.join(error_dir, "error.log"),
-            logging.INFO
+            logging.INFO,
+            formatter=_error_formatter
         )
     error_handler.set_name('error')
     gunicorn_error.addHandler(error_handler)
 
     #: Add the SMTP error handler to the gunicorn error logger so that server and application errors will be mailed to Usint Admin.
-    email_handler = build_smtp_handler(logging.ERROR)
+    email_handler = build_smtp_handler(logging.ERROR, _server)
     email_handler.set_name('email_error')
     gunicorn_error.addHandler(email_handler)
 
@@ -130,7 +206,9 @@ def app_files_logging_setup(app):
     """
     _server = platform.node().split('.')[0]
     operation_dir = os.path.join(app.instance_path, "logs", _server, "operation")
+    sqlalchemy_dir = os.path.join(app.instance_path, "logs", _server, "sqlalchemy")
     os.makedirs(operation_dir, exist_ok=True)
+    os.makedirs(sqlalchemy_dir, exist_ok=True)
 
     #: Route default Flask logger into gunicorn server error logs.
     gunicorn_error = logging.getLogger("gunicorn.error")
@@ -155,8 +233,19 @@ def app_files_logging_setup(app):
         )
         operations_handler.set_name("operation")
         operations_logger.addHandler(operations_handler)
+        operations_logger.propagate = False
     
     app.op_logger = operations_logger
+
+    #: Initialize one SQLAlchemy engine logger per database bind, each writing to its own rotating file.
+    #: Accessible with the app.sqlalchemy_loggers or current_app.sqlalchemy_loggers dictionary, keyed by bind key.
+    app.sqlalchemy_loggers = sqlalchemy_bind_logging_setup(
+        app,
+        lambda logging_name: build_rotating_handler(
+            os.path.join(sqlalchemy_dir, f"{logging_name}.engine.log"),
+            logging.NOTSET
+        )
+    )
 
 def app_console_logging_setup(app):
     """
@@ -164,6 +253,9 @@ def app_console_logging_setup(app):
     All basic flask application initialize with an error logger in the app.logger attribute using StreamHandler <stderr>
     Thus, we only need to create the operations logger for stdout.
     """
+    #: Format the default Flask <stderr> error handler like the error.log, including the request's database audit context.
+    default_handler.setFormatter(_error_formatter)
+
     operations_logger = logging.getLogger("operations")
     
     #: If the fetched logger exists, then it will have a configured handler. Otherwise, create one.
@@ -175,8 +267,40 @@ def app_console_logging_setup(app):
         operations_handler.set_name("operation")
         operations_handler.setFormatter(_formatter)
         operations_logger.addHandler(operations_handler)
+        operations_logger.propagate = False
     
     app.op_logger = operations_logger
+
+    #: Initialize one SQLAlchemy engine logger per database bind, each writing to stdout.
+    #: Accessible with the app.sqlalchemy_loggers or current_app.sqlalchemy_loggers dictionary, keyed by bind key.
+    app.sqlalchemy_loggers = sqlalchemy_bind_logging_setup(app, _build_stdout_handler)
+
+def audit_logging_setup(app):
+    """
+    Configure the `usint.audit` logger to write JSON Lines to instance/logs/<server>/audit/audit.jsonl.
+    Used in both logging modes, since web requests and CLI commands both change the Usint database.
+    Accessible with the app.audit_logger or current_app.audit_logger attributes.
+    """
+    audit_logger = logging.getLogger("usint.audit")
+
+    if app.config.get("AUDIT_LOG_ENABLED", True) and not audit_logger.handlers:
+        _server = platform.node().split('.')[0]
+        audit_dir = os.path.join(app.instance_path, "logs", _server, "audit")
+        os.makedirs(audit_dir, exist_ok=True)
+
+        audit_logger.setLevel(logging.INFO)
+        audit_handler = build_rotating_handler(
+            os.path.join(audit_dir, "audit.jsonl"),
+            logging.INFO,
+            max_bytes=app.config.get("AUDIT_LOG_MAX_BYTES", 5 * 1024 * 1024),
+            backup_count=app.config.get("AUDIT_LOG_BACKUP_COUNT", 10),
+            formatter=_json_lines_formatter
+        )
+        audit_handler.set_name("audit")
+        audit_logger.addHandler(audit_handler)
+        audit_logger.propagate = False
+
+    app.audit_logger = audit_logger
 
 def application_logging_setup(app):
     """
@@ -188,3 +312,5 @@ def application_logging_setup(app):
         app_console_logging_setup(app)
     else:
         raise ValueError(f"Unknown Application Logging Mode: logging_mode={app.config['LOGGING_MODE']}")
+
+    audit_logging_setup(app)

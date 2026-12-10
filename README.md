@@ -22,11 +22,19 @@ Using the CLI, we also run a set of support scripts and commands to performs tas
 
 Syshelp uses a separate setup for processing logs which relate to their Apache web server operations. For Flask Usint on the Gunicorn sever,
 this differs to provided more direct access to compartmentalized logs for each application installation.
-Starting at the root folder of the application, `/proj/web-cxc/wsgi-scripts/cus` for example, there is an `instance/logs` directory which contains three types of logs
+Starting at the root folder of the application, `/proj/web-cxc/wsgi-scripts/cus` for example, there is an `instance/logs/<web_server_machine>` directory with a subdirectory for each of the following logs
 
 - **access:** This contains a log of the HTTP requests made to the server. Here you can see what URL's are requested by which user and other HTTP request header information
 - **error:** This contains runtime errors for both the gunicorn server running the flask application, and runtime errors within the flask application.
-- **operation:** This is a log for normal operational messages, such as a revision being submitted, or a signoff being performed.
+    Application errors (also emailed to the Usint admin) end with the request's database audit context: the user, the URL endpoint, and the database work committed, rolled back, or still pending when the error occurred.
+- **operation:** This is a log for normal operational messages, such as a revision being submitted, or a signoff being performed. These are developer determined events written explicitly in the application code.
+- **audit:** `audit.jsonl` records every unit of database work (one transaction) on the Usint database as one JSON object per line, written automatically by `cus_app/supple/audit.py`.
+    Each records the source (web request user, method, path, and endpoint, or the CLI command), the status (`committed` or `rolled_back`), and each change: the model, operation, primary key, and changed column names.
+    Column values are not recorded; use the primary keys to fetch them from the database. Unlike the other logs, this is written in both logging modes, so CLI commands and cron jobs are included.
+    Configured by the `AUDIT_*` settings in `baseconfig.py`. See the `cus_app/supple/audit.py` module docstring for the record format.
+- **sqlalchemy:** One log per database bind, `app.log` for the Usint revision database and `sessions.log` for the server-side session database, named by each bind's `logging_name` in `SQLALCHEMY_BINDS`.
+    The level of each is set by `SQLALCHEMY_LOG_LEVELS` in `baseconfig.py` (overridable in `instance/config.py`). The default `WARNING` only records engine warnings and errors.
+    Set a bind to `INFO` to log every SQL statement while debugging, then set it back, as this is high volume. Bound parameter values can be hidden (`hide_parameters` engine option).
 
 ## Structure
 
