@@ -25,7 +25,7 @@ from sqlalchemy.orm.exc import NoResultFound
 from ..extensions import db
 from .. import emailing as mail
 from ..models import User, Revision, Signoff, Parameter, Request, Original, Schedule
-from flask import flash
+from flask import flash, current_app
 from flask_login import current_user
 from .helper_functions import coerce_to_json, DATETIME_FORMATS, is_open, get_next_weekday, coerce, _SIGNOFF_COLUMNS
 from .read_ocat_data import read_basic_ocat_data
@@ -110,6 +110,7 @@ def perform_signoff(signoff_id, signoff_kind):
     signoff_obj = db.session.execute(select(Signoff).where(Signoff.id == signoff_id)).scalar_one()
     matching_rev = signoff_obj.revision
     ocat_data = read_basic_ocat_data(matching_rev.obsid)
+    new_revision = None #: Approval revision, only created for an 'approve' signoff of an obsid not yet approved.
     if signoff_kind == 'gen':
         signoff_obj.general_status = 'Signed'
         signoff_obj.general_signoff_id = current_user.id
@@ -143,13 +144,20 @@ def perform_signoff(signoff_id, signoff_kind):
                 new_signoff = construct_auto_signoff(new_revision)
                 db.session.add(new_revision)
                 db.session.add(new_signoff)
-                #: Also send notification email if performing this special approval signoff
-                msg = mail.quick_approval_state_email(ocat_data, new_revision)
-                mail.send_msg(msg)
             else:
                 flash(f"Obsid {signoff_obj.revision.obsid} already approved. Performing only Usint Signoff.")
-    mail.signoff_notify(ocat_data, matching_rev, signoff_obj)
+    #: Commit before sending notification emails, so the usint.db write lock (taken when find_next_rev_no() autoflushes
+    #: the signoff update) is released before the SMTP sends rather than held through them.
     db.session.commit()
+    try:
+        if new_revision is not None:
+            #: Also send notification email if performing this special approval signoff
+            mail.send_msg(mail.quick_approval_state_email(ocat_data, new_revision))
+        mail.signoff_notify(ocat_data, matching_rev, signoff_obj)
+    except Exception:
+        #: The signoff is already committed. Report the email failure to the admin and the user rather than a 500 page.
+        current_app.logger.exception(f"Signoff {signoff_id} ({signoff_kind}) committed, but sending its notification emails failed.")
+        flash("Your signoff was recorded, but its notification emails failed to send. The Usint admin has been notified.")
 
 def construct_requests(rev_obj, req_dict):
     """
