@@ -150,6 +150,10 @@ def confirm(obsid=None):
         elif form.finalize.data:
             #: Write changes to the database files
             multi_dict = {'requested': [], 'cannot_request': [], 'unaffected': []}
+            #: Read the OCAT data of every extra obsid from Sybase before the first database write.
+            #: Once the write_to_database() rows are flushed, SQLite holds the usint.db write lock until commit,
+            #: blocking database writes from every other worker on every host. Keep slow Sybase queries and emails outside that window.
+            extra_ocat_data_map = {extra_obsid: rod.read_ocat_data(extra_obsid) for extra_obsid in multi_obsid}
             try:
                 #: Identify Notes
                 if kind == 'norm':
@@ -163,7 +167,7 @@ def confirm(obsid=None):
                 multi_ocat_data = {}
                 #: Changes to the obsids listed in the multi_obsid
                 for extra_obsid in multi_obsid:
-                    extra_ocat_data = rod.read_ocat_data(extra_obsid)
+                    extra_ocat_data = extra_ocat_data_map[extra_obsid]
 
                     if not (extra_ocat_data.get('status') in ['scheduled', 'unobserved', 'untriggered']):
                         multi_dict['cannot_request'].append(extra_obsid)
@@ -202,15 +206,24 @@ def confirm(obsid=None):
                         notes = None
                     multi_ocat_data[extra_obsid] = extra_ocat_data
                     multi_rev[extra_obsid] = write_to_database(extra_obsid, extra_ocat_data, kind, notes, extra_org_dict, extra_req_dict)
+                #: Commit now to release the usint.db write lock before preparing and sending notification emails.
+                #: Previously the commit only happened in Flask-Session's save at the end of the request, after the SMTP sends.
+                db.session.commit()
             except Exception as e:  # noqa: E722
                 #: In the event of an error, roll back the database session to avoid commits instilled by the server-side cookies
                 #: TODO. Do we still clear the session cookies if the database injection failed? I'd assume not...
                 db.session.rollback()
                 raise e #: TODO replace with abort(500)
             
-            #: SQLAlchemy prepared all database transactions successfully. Now to prepare notifications.
+            #: SQLAlchemy committed all database transactions successfully. Now to prepare notifications.
             msgs = determine_msgs(ocat_data, main_rev, multi_rev, multi_ocat_data)
-            mail.send_msg(msgs)
+            try:
+                mail.send_msg(msgs)
+            except Exception:
+                #: The revision is already committed. Report the email failure to the admin and the user,
+                #: rather than a 500 page that invites resubmitting a duplicate revision.
+                current_app.logger.exception(f"Revision for obsid {obsid} committed, but sending its notification emails failed.")
+                flash("Your revision was recorded, but its notification emails failed to send. The Usint admin has been notified.")
             web_session[f'kind_{obsid}'] = kind
             web_session[f'multi_dict_{obsid}'] = multi_dict
             return redirect(url_for('ocatdatapage.finalize', obsid=obsid))

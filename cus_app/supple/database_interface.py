@@ -25,7 +25,7 @@ from sqlalchemy.orm.exc import NoResultFound
 from ..extensions import db
 from .. import emailing as mail
 from ..models import User, Revision, Signoff, Parameter, Request, Original, Schedule
-from flask import flash
+from flask import flash, current_app
 from flask_login import current_user
 from .helper_functions import coerce_to_json, DATETIME_FORMATS, is_open, get_next_weekday, coerce, _SIGNOFF_COLUMNS
 from .read_ocat_data import read_basic_ocat_data
@@ -110,6 +110,7 @@ def perform_signoff(signoff_id, signoff_kind):
     signoff_obj = db.session.execute(select(Signoff).where(Signoff.id == signoff_id)).scalar_one()
     matching_rev = signoff_obj.revision
     ocat_data = read_basic_ocat_data(matching_rev.obsid)
+    new_revision = None #: Approval revision, only created for an 'approve' signoff of an obsid not yet approved.
     if signoff_kind == 'gen':
         signoff_obj.general_status = 'Signed'
         signoff_obj.general_signoff_id = current_user.id
@@ -143,13 +144,20 @@ def perform_signoff(signoff_id, signoff_kind):
                 new_signoff = construct_auto_signoff(new_revision)
                 db.session.add(new_revision)
                 db.session.add(new_signoff)
-                #: Also send notification email if performing this special approval signoff
-                msg = mail.quick_approval_state_email(ocat_data, new_revision)
-                mail.send_msg(msg)
             else:
                 flash(f"Obsid {signoff_obj.revision.obsid} already approved. Performing only Usint Signoff.")
-    mail.signoff_notify(ocat_data, matching_rev, signoff_obj)
+    #: Commit before sending notification emails, so the usint.db write lock (taken when find_next_rev_no() autoflushes
+    #: the signoff update) is released before the SMTP sends rather than held through them.
     db.session.commit()
+    try:
+        if new_revision is not None:
+            #: Also send notification email if performing this special approval signoff
+            mail.send_msg(mail.quick_approval_state_email(ocat_data, new_revision))
+        mail.signoff_notify(ocat_data, matching_rev, signoff_obj)
+    except Exception:
+        #: The signoff is already committed. Report the email failure to the admin and the user rather than a 500 page.
+        current_app.logger.exception(f"Signoff {signoff_id} ({signoff_kind}) committed, but sending its notification emails failed.")
+        flash("Your signoff was recorded, but its notification emails failed to send. The Usint admin has been notified.")
 
 def construct_requests(rev_obj, req_dict):
     """
@@ -559,6 +567,7 @@ def update_schedule_entry(schedule_id, user_id, start_string, stop_string):
     sched.start = start
     sched.stop = stop
     #: Editing the entry possible. Change the listed user
+    email = None #: (content, subject, to) of the signup notification, sent after the commit.
     if user_id is not None:
         sched = db.session.execute(select(Schedule).where(Schedule.id == schedule_id)).scalar_one()
         sched.user_id = user_id
@@ -570,8 +579,17 @@ def update_schedule_entry(schedule_id, user_id, start_string, stop_string):
             content = f"{sched.user.full_name} ({sched.user.username}) has been assigned POC duty by {current_user.full_name} ({current_user.username}) on the following period(s):\nIf this is unexpected. Please contact the assigner.\n\n"
         content += f"Start: {start.strftime("%B %d %Y")}\nStop:  {stop.strftime("%B %d %Y")}\n"
         to = [sched.user.email, current_user.email]
-        mail.send_email(content, subject, to)
+        email = (content, subject, to)
     else:
         flash("No user selected. Only time period(s) adjusted.")
 
+    #: Commit before sending the notification email, so the usint.db write lock (taken when reading sched.user autoflushes
+    #: the schedule changes) is released before the SMTP send rather than held through it.
     db.session.commit()
+    if email is not None:
+        try:
+            mail.send_email(*email)
+        except Exception:
+            #: The schedule change is already committed. Report the email failure to the admin and the user rather than a 500 page.
+            current_app.logger.exception(f"Schedule entry {schedule_id} update committed, but sending its notification email failed.")
+            flash("Your POC duty change was recorded, but its notification email failed to send. The Usint admin has been notified.")
