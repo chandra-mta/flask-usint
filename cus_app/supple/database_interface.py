@@ -567,6 +567,7 @@ def update_schedule_entry(schedule_id, user_id, start_string, stop_string):
     sched.start = start
     sched.stop = stop
     #: Editing the entry possible. Change the listed user
+    email = None #: (content, subject, to) of the signup notification, sent after the commit.
     if user_id is not None:
         sched = db.session.execute(select(Schedule).where(Schedule.id == schedule_id)).scalar_one()
         sched.user_id = user_id
@@ -578,8 +579,17 @@ def update_schedule_entry(schedule_id, user_id, start_string, stop_string):
             content = f"{sched.user.full_name} ({sched.user.username}) has been assigned POC duty by {current_user.full_name} ({current_user.username}) on the following period(s):\nIf this is unexpected. Please contact the assigner.\n\n"
         content += f"Start: {start.strftime("%B %d %Y")}\nStop:  {stop.strftime("%B %d %Y")}\n"
         to = [sched.user.email, current_user.email]
-        mail.send_email(content, subject, to)
+        email = (content, subject, to)
     else:
         flash("No user selected. Only time period(s) adjusted.")
 
+    #: Commit before sending the notification email, so the usint.db write lock (taken when reading sched.user autoflushes
+    #: the schedule changes) is released before the SMTP send rather than held through it.
     db.session.commit()
+    if email is not None:
+        try:
+            mail.send_email(*email)
+        except Exception:
+            #: The schedule change is already committed. Report the email failure to the admin and the user rather than a 500 page.
+            current_app.logger.exception(f"Schedule entry {schedule_id} update committed, but sending its notification email failed.")
+            flash("Your POC duty change was recorded, but its notification email failed to send. The Usint admin has been notified.")
