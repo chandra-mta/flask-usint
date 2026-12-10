@@ -8,7 +8,7 @@
 from datetime import datetime
 from pathlib import Path
 from itertools import zip_longest
-from flask import Flask, render_template
+from flask import Flask, render_template, current_app, has_app_context
 from werkzeug.middleware.proxy_fix import ProxyFix
 from setup_logging import application_logging_setup
 
@@ -45,7 +45,11 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
     """
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.execute("PRAGMA busy_timeout=15000")
+    #: Lock wait in ms, from the app config when a connection opens inside an app context (web requests and cli.py commands).
+    #: Web workers use a short wait to stay under the Gunicorn timeout (python-server-configs flask_usint/*.conf.py), since
+    #: Flask-Session retries a failed query 3 times. CLI and cron jobs override it in instance/cli_config.py to wait longer.
+    busy_ms = current_app.config.get("SQLITE_BUSY_TIMEOUT_MS", 5000) if has_app_context() else 5000
+    cursor.execute(f"PRAGMA busy_timeout={int(busy_ms)}")
     cursor.execute("PRAGMA cache_size=-10000")
     cursor.close()
 
