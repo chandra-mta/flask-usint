@@ -150,6 +150,10 @@ def confirm(obsid=None):
         elif form.finalize.data:
             #: Write changes to the database files
             multi_dict = {'requested': [], 'cannot_request': [], 'unaffected': []}
+            #: Read the OCAT data of every extra obsid from Sybase before the first database write.
+            #: Once the write_to_database() rows are flushed, SQLite holds the usint.db write lock until commit,
+            #: blocking database writes from every other worker on every host. Keep slow Sybase queries and emails outside that window.
+            extra_ocat_data_map = {extra_obsid: rod.read_ocat_data(extra_obsid) for extra_obsid in multi_obsid}
             try:
                 #: Identify Notes
                 if kind == 'norm':
@@ -163,7 +167,7 @@ def confirm(obsid=None):
                 multi_ocat_data = {}
                 #: Changes to the obsids listed in the multi_obsid
                 for extra_obsid in multi_obsid:
-                    extra_ocat_data = rod.read_ocat_data(extra_obsid)
+                    extra_ocat_data = extra_ocat_data_map[extra_obsid]
 
                     if not (extra_ocat_data.get('status') in ['scheduled', 'unobserved', 'untriggered']):
                         multi_dict['cannot_request'].append(extra_obsid)
