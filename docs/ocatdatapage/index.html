@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usint Tutorial: Ocat Data Page</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#5f6368; --bg:#ffffff; --card:#f6f7f9; --accent:#ff6a00; --border:#dadce0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e8eaed; --muted:#9aa0a6; --bg:#18191b; --card:#232427; --border:#3c4043; }
+  }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { margin: 0 0 4px; font-size: 1.9rem; }
+  .meta { color: var(--muted); margin-bottom: 24px; font-size: .9rem; }
+  nav ol { padding-left: 1.3em; columns: 2; column-gap: 32px; }
+  nav li { margin: 2px 0; }
+  a { color: inherit; }
+  section { margin-top: 40px; padding-top: 8px; border-top: 1px solid var(--border); }
+  h2 { font-size: 1.3rem; margin: 16px 0 8px; }
+  .num { display:inline-block; min-width: 1.8em; height: 1.8em; line-height: 1.8em; text-align:center; border-radius: 50%;
+          background: var(--accent); color: #fff; font-size: .9rem; margin-right: 8px; }
+  figure { margin: 16px 0 0; }
+  figure img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  code { background: var(--card); padding: 1px 5px; border-radius: 4px; }
+  .note { background: var(--card); border-left: 4px solid var(--accent); padding: 12px 16px; border-radius: 4px; }
+  .back { margin: 0 0 16px; font-size: .9rem; }
+  @media (max-width: 640px) { nav ol { columns: 1; } }
+</style>
+</head>
+<body>
+<main>
+<p class="back"><a href="../index.html">&larr; All Usint tutorials</a></p>
+<h1>Submitting a parameter change on the Ocat Data Page</h1>
+<div class="meta">Generated 2026-12-09 18:59 from Usint version 2.5.0. Example observation: ObsID 32774.</div>
+<p class="note">Highlighted outlines in the screenshots mark what to look at or click in each step.
+The screenshots were taken on the test version of the site as a demo user, so the user names and revision history differ from the live site.</p>
+<nav><ol>
+<li><a href="#step1">Open the Ocat Data Page from the Usint home page</a></li>
+<li><a href="#step2">Review the observation</a></li>
+<li><a href="#step3">General parameters</a></li>
+<li><a href="#step4">Edit a parameter</a></li>
+<li><a href="#step5">Explain the change in the comments</a></li>
+<li><a href="#step6">Choose the kind of request and submit</a></li>
+<li><a href="#step7">Check the requested changes</a></li>
+<li><a href="#step8">Check the comments and finalize</a></li>
+<li><a href="#step9">The request is submitted</a></li>
+<li><a href="#step10">Follow the signoffs on the Target Parameter Status page</a></li>
+<li><a href="#step11">Review a submitted revision</a></li>
+</ol></nav>
+<section id="step1">
+<h2><span class="num">1</span>Open the Ocat Data Page from the Usint home page</h2>
+<p>On the Usint home page, type the ObsID into the <b>Ocat Data Page</b> box and click <b>Submit</b>. The Ocat Data Page for that observation opens in a new window.</p><p>The header of every page shows the user you are signed in as and your groups.</p>
+<figure><img src="step01.png" alt="Step 1: Open the Ocat Data Page from the Usint home page" loading="lazy"></figure>
+</section>
+<section id="step2">
+<h2><span class="num">2</span>Review the observation</h2>
+<p>The top of the Ocat Data Page shows any warnings about the observation in red, for example if it is on the active OR list or already has open revisions. Read these before editing.</p><p>The links at the top open the parameter help pages, the DSS, ROSAT, and RASS images of the field, and the ChaSeR sequence summary with roll, pitch, and visibility plots. <b>Refresh</b> discards your edits and reloads the current values from the OCAT.</p>
+<figure><img src="step02.png" alt="Step 2: Review the observation" loading="lazy"></figure>
+</section>
+<section id="step3">
+<h2><span class="num">3</span>General parameters</h2>
+<p>The page is grouped into sections: General, Dither, Time Constraints, Roll Constraints, Other Constraints, the instrument sections (HRC or ACIS, and ACIS Window Constraints), TOO parameters, and Comments and Remarks. Each section heading has a <b>(Help)</b> link describing its parameters.</p><p>Values shown as plain text cannot be changed here. Values in input boxes or drop-down lists can.</p>
+<figure><img src="step03.png" alt="Step 3: General parameters" loading="lazy"></figure>
+</section>
+<section id="step4">
+<h2><span class="num">4</span>Edit a parameter</h2>
+<p>Change the values you need. In this example, the <b>Y detector offset</b> is changed from <code>0.0</code> to <code>0.5</code> arcmin.</p><p>Nothing is saved yet: you will review every change on the next page before it is submitted. For the RA/Dec and dither fields, use the <b>Convert</b> buttons to check the converted values before submitting.</p>
+<figure><img src="step04.png" alt="Step 4: Edit a parameter" loading="lazy"></figure>
+</section>
+<section id="step5">
+<h2><span class="num">5</span>Explain the change in the comments</h2>
+<p>Add a note to <b>Comments</b> saying why the change was made. Comments are kept as the record of the revision, and are where CDO approvals and special instructions for ArcOps belong.</p><p>Use <b>Remarks</b> only for remarks about constraints and actions or considerations that apply to the observation itself.</p>
+<figure><img src="step05.png" alt="Step 5: Explain the change in the comments" loading="lazy"></figure>
+</section>
+<section id="step6">
+<h2><span class="num">6</span>Choose the kind of request and submit</h2>
+<p>Under <b>Options</b>, choose what you are requesting:</p><ul><li><b>Normal Change</b>: any parameter change, as in this example.</li><li><b>Observation is Approved for flight</b>: add the ObsID to the approved list, nothing else.</li><li><b>ObsID no longer ready to go</b>: remove the ObsID from the approved list, nothing else.</li><li><b>Split this ObsID</b>: request a split. Explain why in the comments, or the request cannot be finalized.</li></ul><p>To apply the same changes to other observations, list their ObsIDs in the box below the options. Then click <b>Submit</b>.</p>
+<figure><img src="step06.png" alt="Step 6: Choose the kind of request and submit" loading="lazy"></figure>
+</section>
+<section id="step7">
+<h2><span class="num">7</span>Check the requested changes</h2>
+<p>The confirmation page lists every parameter with its original value and the requested value. Changed parameters are shown in <span style='color:red'>red</span>; check that only the parameters you meant to change are red and that the requested values are correct. Messages in large red text above the table warn about values that need attention.</p><p>If something is wrong, click <b>Previous Page</b> to go back and edit. Your edits are kept.</p>
+<figure><img src="step07.png" alt="Step 7: Check the requested changes" loading="lazy"></figure>
+</section>
+<section id="step8">
+<h2><span class="num">8</span>Check the comments and finalize</h2>
+<p>At the bottom of the page, the remarks and comments are shown with their original and new text. When everything is correct, click <b>Finalize</b>. Until then, nothing has been submitted.</p>
+<figure><img src="step08.png" alt="Step 8: Check the comments and finalize" loading="lazy"></figure>
+</section>
+<section id="step9">
+<h2><span class="num">9</span>The request is submitted</h2>
+<p>After <b>Finalize</b>, the revision is recorded and a parameter change email is sent to you, with copies to the groups whose signoff is needed (ArcOps for general parameters, and ACIS or HRC for instrument changes). Make sure you receive it.</p><p>Changes can take up to 48 hours to appear in the OCAT.</p>
+<figure><img src="step09.png" alt="Step 9: The request is submitted" loading="lazy"></figure>
+</section>
+<section id="step10">
+<h2><span class="num">10</span>Follow the signoffs on the Target Parameter Status page</h2>
+<p>Open <b>ObsID update verification</b> (Target Parameter Status) from the home page. Your revision is listed as <code>obsid.revision</code> with one column per signoff. Each group signs off its column; the USINT column is signed last, and <b>Signoff &amp; Approve</b> also adds the ObsID to the approved list.</p><p>Pending signoffs are shown as buttons. <i>Not Required</i> means that group does not need to review this change.</p>
+<figure><img src="step10.png" alt="Step 10: Follow the signoffs on the Target Parameter Status page" loading="lazy"></figure>
+</section>
+<section id="step11">
+<h2><span class="num">11</span>Review a submitted revision</h2>
+<p>Each revision has a parameter check page (here <code>32774.001</code>), linked from the status page and from the notification email. It shows the signoff status and the original and requested values of the revision.</p>
+<figure><img src="step11.png" alt="Step 11: Review a submitted revision" loading="lazy"></figure>
+</section>
+</main>
+</body>
+</html>
