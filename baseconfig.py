@@ -31,7 +31,8 @@ _BASE_ENGINE_OPTIONS = {
     "max_overflow": 10,
     "pool_timeout": 10,
     "connect_args": {
-        "timeout": 15}
+        #: Initial sqlite3 lock wait in seconds. Replaced on every connection by PRAGMA busy_timeout from SQLITE_BUSY_TIMEOUT_MS (see set_sqlite_pragma in cus_app/__init__.py).
+        "timeout": 5}
     }
 
 class BaseConfig(object):
@@ -72,6 +73,10 @@ class BaseConfig(object):
         "app": "WARNING",
         "sessions": "WARNING"
     }
+    #: SQLite lock wait (PRAGMA busy_timeout) in milliseconds, applied to every connection by set_sqlite_pragma in cus_app/__init__.py.
+    #: Kept short for web requests: Flask-Session retries a failed query 3 times, so a session save waits at most ~16s, well under the Gunicorn timeout.
+    #: CLI and cron jobs have no Gunicorn timeout and override this with a longer wait in instance/cli_config.py.
+    SQLITE_BUSY_TIMEOUT_MS = 5000
     SQLALCHEMY_TRACK_MODIFICATIONS = False #: Transactions are still recorded through separate logging instantiation. This jsut prevents it from emitting Blinker signals.
     #
     # --- Database Audit Log

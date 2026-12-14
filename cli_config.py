@@ -19,4 +19,7 @@ PREFERRED_URL_SCHEME = "http"
 
 #: Set for CLI interface emails as these jobs are run by the CUS user. Should be documented as such
 MAIL_DEFAULT_SENDER = "cus@cfa.harvard.edu"
+
+#: SQLite lock wait in milliseconds for CLI and cron jobs. These have no Gunicorn timeout, so wait longer for locks than web requests (BaseConfig default 5000).
+SQLITE_BUSY_TIMEOUT_MS = 30000
 #: Set again in the CLI in case an application instance/config.py folder overrides this setting.

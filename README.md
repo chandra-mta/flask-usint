@@ -236,3 +236,7 @@ Supplemental modules used across the application. These differ from the cronjob 
 
 * **CXC Ocat Sybase database** (via `read_ocat_data.py`)
 * **Usint Revision SQLite database** (via `database_interface.py`)
+
+> **Note:**  
+> `read_ocat_data.py` queries Sybase through `ska_dbi.sqsh.Sqsh`, which runs a separate `sqsh` process per query with no time limit, and `ska_dbi` offers no way to set one.
+> A slow or unresponsive Sybase server can therefore hold a Gunicorn worker until the Gunicorn `timeout` kills it, and a single OCAT data page load runs many of these queries in sequence.
