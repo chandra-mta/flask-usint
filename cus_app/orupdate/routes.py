@@ -57,7 +57,11 @@ def index():
         else:
             flash("Unknown username. Please verify spelling.")
 
-    web_session['status_page_order_kwarg'] = status_page_order_kwarg
+    #: Only assign when the ordering changes. Any assignment marks the session modified, which makes Flask-Session
+    #: write sessions.db and extend the session expiry on every request, including the page's 3 minute auto-refresh.
+    if web_session.get('status_page_order_kwarg', {}) != status_page_order_kwarg:
+        web_session['status_page_order_kwarg'] = status_page_order_kwarg
+
     #: Always include open signoffs so that outstanding revisions older than the limit are not hidden
     result = dbi.pull_status(include_open=True, **status_page_order_kwarg)
 
